@@ -32,8 +32,9 @@ function L(pt,es,en){const g=LANG();return g==='es'?(es??pt):g==='en'?(en??pt):p
 .cal .gr button{border:0;background:none;border-radius:10px;min-height:46px;padding:4px 0;color:var(--txt);font-size:14px;display:flex;flex-direction:column;align-items:center;gap:3px}
 .cal .gr button.out{color:var(--sub);opacity:.45}
 .cal .gr button.hoje span{background:var(--pri2);color:#fff;border-radius:50%;width:26px;height:26px;display:flex;align-items:center;justify-content:center}
-.cal .gr button.sel{background:#DDEBF7}
-:root[data-theme="dark"] .cal .gr button.sel{background:#1F3A56}
+.cal .gr button.sel{background:rgba(46,117,182,.22);box-shadow:inset 0 0 0 2px var(--pri2);color:var(--txt)}
+:root[data-theme="dark"] .cal .gr button.sel{background:rgba(90,160,230,.30)}
+@media (prefers-color-scheme:dark){:root[data-theme="auto"] .cal .gr button.sel{background:rgba(90,160,230,.30)}}
 .cal .dots{display:flex;gap:2px;height:6px}.cal .dots i{width:6px;height:6px;border-radius:50%;background:var(--pri2)}
 .cal .dots i.sh{background:#7E57C2}.cal .dots i.ok{background:#9AA0A6}
 .prog{height:8px;background:var(--line);border-radius:4px;overflow:hidden;margin:6px 0 2px}.prog i{display:block;height:100%;background:var(--grn)}
@@ -107,19 +108,23 @@ function vHome(){
 }
 
 /* ---------------- calendário e tarefas ---------------- */
-let AG={aba:'hoje',dia:null,rot:null};
+let AG={aba:'hoje',dia:null,rot:null,pdia:null};
 function vAgenda(){
   tInit();const hojeIso=today();if(!AG.dia||ym(AG.dia)!==cur)AG.dia=(ym(hojeIso)===cur)?hojeIso:cur+'-01';
   const abas=[['hoje','☑️',L('Rotina','Rutina','Routine')],['pend','📌',L('Pendências','Pendientes','To-dos')],['cal','🗓️',L('Calendário','Calendario','Calendar')]];
   let body='';
   if(AG.aba==='hoje')body=htmlRotina(AG.rot||hojeIso);
-  else if(AG.aba==='pend')body=htmlPend();
+  else if(AG.aba==='pend')body=htmlPend(AG.pdia||hojeIso);
   else body=htmlCal();
   $('#view').innerHTML=`${typeof avisosPendentesHtml==='function'?avisosPendentesHtml():''}
   <div class="seg" id="agT">${abas.map(a=>`<button data-a="${a[0]}" class="${AG.aba===a[0]?'on':''}">${a[1]} ${a[2]}</button>`).join('')}</div>${body}`;
   $('#agT').onclick=e=>{const b=e.target.closest('button');if(!b)return;AG.aba=b.dataset.a;vAgenda();};
-  if($('#rA')){const base=AG.rot||hojeIso;$('#rA').onclick=()=>{AG.rot=addDiasR(base,-1);vAgenda();};$('#rS').onclick=()=>{AG.rot=addDiasR(base,1);vAgenda();};}
-  if($('#rH'))$('#rH').onclick=()=>{AG.rot=null;vAgenda();};
+  // navegação dia a dia (rotina: AG.rot · pendências: AG.pdia)
+  if($('#cmA')){$('#cmA').onclick=()=>{cur=ym(addMonths(cur+'-01',-1));vAgenda();};$('#cmS').onclick=()=>{cur=ym(addMonths(cur+'-01',1));vAgenda();};}
+  if($('#cmH'))$('#cmH').onclick=()=>{cur=ym(hojeIso);AG.dia=hojeIso;vAgenda();};
+  const k=AG.aba==='pend'?'pdia':'rot';
+  if($('#rA')){const base=AG[k]||hojeIso;$('#rA').onclick=()=>{AG[k]=addDiasR(base,-1);vAgenda();};$('#rS').onclick=()=>{AG[k]=addDiasR(base,1);vAgenda();};}
+  if($('#rH'))$('#rH').onclick=()=>{AG[k]=null;vAgenda();};
   bindTarefas();
 }
 function itemTarefa(t,iso){
@@ -134,27 +139,36 @@ function itemTarefa(t,iso){
     <div class="tt"><div>${esc(t.titulo)}${donoTxt(t)}${atrasada(t)?'<span class="chip late">'+L('atrasada','atrasada','overdue')+'</span>':''}</div>${sub.length?'<small>'+sub.join(' · ')+'</small>':''}</div>
     <button class="ed" data-te="${t.id}" aria-label="${L('Editar','Editar','Edit')}">✎</button></div>`;
 }
+function navDia(iso,t0,tH,tO,tA){const hoje=today();
+  const d=new Date(iso+'T12:00').toLocaleDateString(locale(),{weekday:'long',day:'numeric',month:'long'});
+  const tit=iso===hoje?tH:iso===addDiasR(hoje,-1)?tO:iso===addDiasR(hoje,1)?tA:t0;
+  return `<div class="rnav"><button id="rA" aria-label="${L('Dia anterior','Día anterior','Previous day')}">‹</button>
+    <div class="rd"><b>${tit}</b><small>${esc(d.charAt(0).toUpperCase()+d.slice(1))}</small></div>
+    <button id="rS" aria-label="${L('Dia seguinte','Día siguiente','Next day')}">›</button></div>
+    ${iso!==hoje?`<button class="btn sec" id="rH" style="margin:0 0 10px;padding:8px">↩︎ ${L('Voltar a hoje','Volver a hoy','Back to today')}</button>`:''}`;}
 function htmlRotina(iso){
   const hoje=today();const fut=iso>hoje;
   const l=tarefas('rot').filter(t=>rotinaHoje(t,iso)).sort((a,b)=>(a.hora||'99').localeCompare(b.hora||'99')||a.titulo.localeCompare(b.titulo));
   const ok=l.filter(t=>rotFeita(t,iso)).length;
-  const d=new Date(iso+'T12:00').toLocaleDateString(locale(),{weekday:'long',day:'numeric',month:'long'});
-  const tit=iso===hoje?L('Rotina de hoje','Rutina de hoy','Today\'s routine'):iso===addDiasR(hoje,-1)?L('Rotina de ontem','Rutina de ayer','Yesterday\'s routine'):iso===addDiasR(hoje,1)?L('Rotina de amanhã','Rutina de mañana','Tomorrow\'s routine'):L('Rotina','Rutina','Routine');
-  return `<div class="rnav"><button id="rA" aria-label="${L('Dia anterior','Día anterior','Previous day')}">‹</button>
-    <div class="rd"><b>${tit}</b><small>${esc(d.charAt(0).toUpperCase()+d.slice(1))}</small></div>
-    <button id="rS" aria-label="${L('Dia seguinte','Día siguiente','Next day')}">›</button></div>
-    ${iso!==hoje?`<button class="btn sec" id="rH" style="margin:0 0 10px;padding:8px">↩︎ ${L('Voltar a hoje','Volver a hoy','Back to today')}</button>`:''}
+  return `${navDia(iso,L('Rotina','Rutina','Routine'),L('Rotina de hoje','Rutina de hoy','Today\'s routine'),L('Rotina de ontem','Rutina de ayer','Yesterday\'s routine'),L('Rotina de amanhã','Rutina de mañana','Tomorrow\'s routine'))}
     <div class="card"><div class="prog"><i style="width:${l.length?Math.round(ok/l.length*100):0}%"></i></div><small style="color:var(--sub)">${ok}/${l.length} ${L('feitas','hechas','done')}${fut?' · '+L('dia futuro: só consulta','día futuro: solo consulta','future day: view only'):''}</small></div>
     ${l.length?`<div class="list">${l.map(t=>{const h=itemTarefa(t,iso);return fut?h.replace('<input type="checkbox"','<input type="checkbox" disabled'):h;}).join('')}</div>`:`<div class="empty">${L('Sem tarefas de rotina neste dia.','No hay tareas de rutina este día.','No routine tasks on this day.')}<br>${L('Toque em <b>+</b> e escolha «Rotina diária».','Pulsa <b>+</b> y elige «Rutina diaria».','Tap <b>+</b> and choose «Daily routine».')}</div>`}
     <p class="hint">${L('Só aparecem as rotinas do dia escolhido. Use ‹ › para ver outros dias; pode marcar hoje e dias anteriores. As rotinas compartilhadas podem ser marcadas por qualquer um dos dois.','Solo aparecen las rutinas del día elegido. Usa ‹ › para ver otros días; se puede marcar hoy y días anteriores. Las rutinas compartidas las puede marcar cualquiera de los dos.','Only the chosen day\'s routines are shown. Use ‹ › for other days; you can tick today and earlier days. Shared routines can be ticked by either of you.')}</p>`;
 }
 const addDiasR=(iso,n)=>{const d=new Date(iso+'T12:00');d.setDate(d.getDate()+n);return isoDate(d);};
-function htmlPend(){
-  const all=tarefas('pend');const abertas=all.filter(t=>!t.feito).sort((a,b)=>((a.data||'9999')+(a.hora||'99')).localeCompare((b.data||'9999')+(b.hora||'99')));
-  const feitas=all.filter(t=>t.feito).sort((a,b)=>(b.feitoEm||'').localeCompare(a.feitoEm||'')).slice(0,30);
-  return `${abertas.length?`<div class="list">${abertas.map(t=>itemTarefa(t)).join('')}</div>`:`<div class="empty">${L('Nenhuma pendência. Toque em <b>+</b> para criar.','Ningún pendiente. Pulsa <b>+</b> para crear uno.','No to-dos. Tap <b>+</b> to add one.')}</div>`}
-    ${feitas.length?`<div class="day"><span>${L('Concluídas','Hechas','Done')} (${feitas.length})</span><button class="lnk" id="tLimpa" style="font-size:13px;padding:0">${L('Apagar concluídas','Borrar hechas','Clear done')}</button></div><div class="list">${feitas.map(t=>itemTarefa(t)).join('')}</div>`:''}
-    <button class="btn sec" id="tIcsAll" style="margin-top:12px">📅 ${L('Enviar as próximas ao calendário do iPhone','Enviar las próximas al calendario del iPhone','Send upcoming to the iPhone calendar')}</button>`;
+function htmlPend(iso){
+  const hoje=today();const all=tarefas('pend');const ord=(a,b)=>(a.hora||'99').localeCompare(b.hora||'99')||a.titulo.localeCompare(b.titulo);
+  const dia=all.filter(t=>t.data===iso).sort(ord);const ok=dia.filter(t=>t.feito).length;
+  const atr=iso===hoje?all.filter(t=>!t.feito&&t.data&&t.data<hoje).sort((a,b)=>(a.data+(a.hora||'99')).localeCompare(b.data+(b.hora||'99'))):[];
+  const semData=all.filter(t=>!t.data&&!t.feito).sort(ord);const temFeitas=all.some(t=>t.feito);
+  return `${navDia(iso,L('Pendências','Pendientes','To-dos'),L('Pendências de hoje','Pendientes de hoy','Today\'s to-dos'),L('Pendências de ontem','Pendientes de ayer','Yesterday\'s to-dos'),L('Pendências de amanhã','Pendientes de mañana','Tomorrow\'s to-dos'))}
+    <div class="card"><div class="prog"><i style="width:${dia.length?Math.round(ok/dia.length*100):0}%"></i></div><small style="color:var(--sub)">${ok}/${dia.length} ${L('feitas','hechas','done')}</small></div>
+    ${dia.length?`<div class="list">${dia.map(t=>itemTarefa(t)).join('')}</div>`:`<div class="empty">${L('Sem pendências neste dia.','No hay pendientes este día.','No to-dos on this day.')}<br>${L('Toque em <b>+</b> para criar.','Pulsa <b>+</b> para crear uno.','Tap <b>+</b> to add one.')}</div>`}
+    ${atr.length?`<div class="day"><span>⚠️ ${L('Atrasadas','Atrasadas','Overdue')} (${atr.length})</span></div><div class="list">${atr.map(t=>itemTarefa(t)).join('')}</div>`:''}
+    ${semData.length?`<div class="day"><span>${L('Sem data','Sin fecha','No date')} (${semData.length})</span></div><div class="list">${semData.map(t=>itemTarefa(t)).join('')}</div>`:''}
+    ${temFeitas?`<div style="text-align:right;margin:8px 2px"><button class="lnk" id="tLimpa" style="font-size:13px;padding:0">${L('Apagar concluídas','Borrar hechas','Clear done')}</button></div>`:''}
+    <button class="btn sec" id="tIcsAll" style="margin-top:12px">📅 ${L('Enviar as próximas ao calendário do iPhone','Enviar las próximas al calendario del iPhone','Send upcoming to the iPhone calendar')}</button>
+    <p class="hint">${L('Aparecem as pendências com a data do dia escolhido; em hoje, também as atrasadas. As que não têm data ficam sempre em «Sem data». Use ‹ › para mudar de dia.','Aparecen los pendientes con la fecha del día elegido; en hoy, también los atrasados. Los que no tienen fecha están siempre en «Sin fecha». Usa ‹ › para cambiar de día.','Shows the to-dos dated on the chosen day; on today, also the overdue ones. Undated ones are always under «No date». Use ‹ › to change day.')}</p>`;
 }
 function htmlCal(){
   const [y,m]=cur.split('-').map(Number);const first=new Date(y,m-1,1);const off=(first.getDay()+6)%7;const nd=new Date(y,m,0).getDate();
@@ -166,11 +180,16 @@ function htmlCal(){
   const iso=AG.dia;const dl=tarefas('pend').filter(t=>t.data===iso).sort((a,b)=>(a.hora||'99').localeCompare(b.hora||'99'));
   const rl=tarefas('rot').filter(t=>rotinaHoje(t,iso));
   const dTxt=new Date(iso+'T12:00').toLocaleDateString(locale(),{weekday:'long',day:'numeric',month:'long'});
-  return `<div class="cal"><div class="wk">${DSEM().map(x=>`<div>${x}</div>`).join('')}</div><div class="gr" id="calG">${cells}</div></div>
+  const mTxt=new Date(y,m-1,15).toLocaleDateString(locale(),{month:'long',year:'numeric'});
+  return `<div class="rnav"><button id="cmA" aria-label="${L('Mês anterior','Mes anterior','Previous month')}">‹</button>
+    <div class="rd"><b>${esc(mTxt.charAt(0).toUpperCase()+mTxt.slice(1))}</b></div>
+    <button id="cmS" aria-label="${L('Mês seguinte','Mes siguiente','Next month')}">›</button></div>
+    ${cur!==ym(hojeIso)?`<button class="btn sec" id="cmH" style="margin:0 0 10px;padding:8px">↩︎ ${L('Voltar ao mês atual','Volver al mes actual','Back to this month')}</button>`:''}
+    <div class="cal"><div class="wk">${DSEM().map(x=>`<div>${x}</div>`).join('')}</div><div class="gr" id="calG">${cells}</div></div>
     <div class="day"><span>${esc(dTxt.charAt(0).toUpperCase()+dTxt.slice(1))}</span><button class="lnk" id="tNovoDia" style="font-size:13px;padding:0">＋ ${L('Nova neste dia','Nueva este día','New on this day')}</button></div>
     ${dl.length?`<div class="list">${dl.map(t=>itemTarefa(t)).join('')}</div>`:`<div class="empty" style="padding:14px">${L('Nada planejado neste dia.','Nada planificado este día.','Nothing planned on this day.')}</div>`}
     ${rl.length?`<div class="day"><span>${L('Rotina do dia','Rutina del día','Routine of the day')} (${rl.length})</span></div><div class="list">${rl.map(t=>itemTarefa(t,iso)).join('')}</div>`:''}
-    <p class="hint">● ${L('minha','mía','mine')} · <span style="color:#7E57C2">●</span> ${L('compartilhada','compartida','shared')} · <span style="color:#9AA0A6">●</span> ${L('concluída','hecha','done')}. ${L('Use ‹ › no topo para mudar de mês.','Usa ‹ › arriba para cambiar de mes.','Use ‹ › at the top to change month.')}</p>`;
+    <p class="hint">● ${L('minha','mía','mine')} · <span style="color:#7E57C2">●</span> ${L('compartilhada','compartida','shared')} · <span style="color:#9AA0A6">●</span> ${L('concluída','hecha','done')}. ${L('Use ‹ › por cima do calendário para mudar de mês.','Usa ‹ › encima del calendario para cambiar de mes.','Use ‹ › above the calendar to change month.')}</p>`;
 }
 function bindTarefas(){
   document.querySelectorAll('[data-tk]').forEach(c=>c.onchange=()=>{const t=S.tarefas.find(x=>x.id===c.dataset.tk);if(!t)return;
@@ -185,7 +204,7 @@ function bindTarefas(){
     S.tarefas=S.tarefas.filter(t=>!(t.tipo==='pend'&&t.feito&&souDono(t)));save();closeSheet();render();});
   if($('#tIcsAll'))$('#tIcsAll').onclick=()=>{const l=tarefas('pend').filter(t=>!t.feito&&t.data&&t.data>=today());if(!l.length){toast(L('Sem pendências com data futura','Sin pendientes con fecha futura','No upcoming dated to-dos'));return;}abrirIcs(l,'mi-casa-tarefas.ics');};
 }
-function novaTarefa(){editTarefa(null,{tipo:AG.aba==='hoje'?'rot':'pend',data:AG.aba==='cal'?AG.dia:'',desde:AG.aba==='hoje'&&AG.rot&&AG.rot>today()?AG.rot:undefined});}
+function novaTarefa(){editTarefa(null,{tipo:AG.aba==='hoje'?'rot':'pend',data:AG.aba==='cal'?AG.dia:AG.aba==='pend'&&AG.pdia?AG.pdia:'',desde:AG.aba==='hoje'&&AG.rot&&AG.rot>today()?AG.rot:undefined});}
 function editTarefa(t,preset){
   tInit();const novo=!t;const meu=novo||souDono(t);
   const E={...(t||{tipo:'pend',titulo:'',nota:'',data:'',hora:'',aviso:'15',partilhada:false,dias:[]}),...(preset||{})};
