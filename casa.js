@@ -68,7 +68,10 @@ function meuId(){return (typeof FB!=='undefined'&&FB&&FB.user&&FB.user.email)||(
 function souDono(t){return t.dono===meuId()||(!!S.quem&&t.donoNome===S.quem&&!String(t.dono).includes('@'))||t.dono===S.quem;}
 function visivel(t){return souDono(t)||t.partilhada;}
 function tarefas(tipo){return (S.tarefas||[]).filter(t=>t.estado!=='excluido'&&visivel(t)&&(!tipo||t.tipo===tipo));}
-function rotinaHoje(t,iso){return t.tipo==='rot'&&(!t.dias||!t.dias.length||t.dias.includes(dowIso(iso)))&&(!t.desde||iso>=t.desde);}
+const difDias=(a,b)=>Math.round((new Date(b+'T12:00')-new Date(a+'T12:00'))/864e5);
+function rotinaHoje(t,iso){if(t.tipo!=='rot'||(t.desde&&iso<t.desde))return false;
+  if((+t.cada||0)>1)return difDias(t.desde||iso,iso)%(+t.cada)===0;
+  return !t.dias||!t.dias.length||t.dias.includes(dowIso(iso));}
 function rotFeita(t,iso){return !!(t.feitos&&t.feitos[iso]);}
 function quando(t){if(!t.data)return '';const d=new Date(t.data+'T12:00');
   let s=d.toLocaleDateString(locale(),{weekday:'short',day:'2-digit',month:'short'});if(t.hora)s+=' · '+t.hora;return s;}
@@ -79,6 +82,7 @@ function guardarT(t){t.ver=(t.ver||0)+1;t.mod=new Date().toISOString();save();}
 
 /* ---------------- portada ---------------- */
 function vHome(){
+  if(typeof hzFecharVencidas==='function')hzFecharVencidas();
   const h=new Date().getHours();const sau=h<12?L('Bom dia','Buenos días','Good morning'):h<20?L('Boa tarde','Buenas tardes','Good afternoon'):L('Boa noite','Buenas noches','Good evening');
   const dataTxt=new Date().toLocaleDateString(locale(),{weekday:'long',day:'numeric',month:'long'});
   // portada sem valores: só os apartados (cores vivas na borda superior)
@@ -92,9 +96,11 @@ function vHome(){
     ${tile('budget','🎯','#FFD600',L('Orçamento','Presupuesto','Budget'),L('Metas por categoria','Metas por categoría','Targets per category'))}
     ${tile('agenda','📅','#AA00FF',L('Calendário e tarefas','Calendario y tareas','Calendar and tasks'),L('Pendências, rotina e lembretes','Pendientes, rutina y recordatorios','To-dos, routine and reminders'))}
     ${tile('merc','🛒','#FF1744',L('Mercado','Mercado','Groceries'),L('Tickets, preços e listas de compras','Tickets, precios y listas de la compra','Receipts, prices and shopping lists'))}
+    ${typeof hzTiles==='function'?hzTiles():''}
   </div>`;
   document.querySelectorAll('[data-go]').forEach(b=>b.onclick=()=>{const v=b.dataset.go;
     if(v==='merc'){if(typeof mercInit==='function')mercInit();openMercados();return;}
+    if(v.startsWith('hucha:')){abrirHucha(v.slice(6));return;}
     view=v;render();window.scrollTo(0,0);});
 }
 
@@ -115,7 +121,7 @@ function vAgenda(){
 function itemTarefa(t,iso){
   const rot=t.tipo==='rot';const ok=rot?rotFeita(t,iso):t.feito;
   const sub=[];
-  if(rot){const d=(!t.dias||!t.dias.length||t.dias.length===7)?L('todos os dias','todos los días','every day'):t.dias.map(k=>DSEM()[k-1]).join(' ');sub.push('🔁 '+d+(t.hora?' · '+t.hora:''));}
+  if(rot){const d=(+t.cada||0)>1?L('a cada ','cada ','every ')+t.cada+L(' dias',' días',' days'):(!t.dias||!t.dias.length||t.dias.length===7)?L('todos os dias','todos los días','every day'):t.dias.map(k=>DSEM()[k-1]).join(' ');sub.push('🔁 '+d+(t.hora?' · '+t.hora:''));}
   else if(t.data)sub.push('🗓️ '+quando(t)+(t.aviso!=null&&t.aviso!==''&&t.hora?' · 🔔':''));
   if(ok&&!rot&&t.feitoPor&&t.partilhada)sub.push('✔ '+esc(t.feitoPor));
   if(ok&&rot&&t.feitos[iso]&&t.partilhada&&t.feitos[iso]!==true)sub.push('✔ '+esc(t.feitos[iso]));
@@ -182,7 +188,9 @@ function editTarefa(t,preset){
     <label class="f"><small>${L('Título','Título','Title')}</small><input id="teN" value="${esc(E.titulo)}" placeholder="${E.tipo==='rot'?L('ex.: Lavar a louça','ej.: Fregar los platos','e.g. Do the dishes'):L('ex.: Pagar o IBI','ej.: Pagar el IBI','e.g. Pay property tax')}" ${meu?'':'readonly'}></label>
     ${E.tipo==='pend'?`<div class="row2"><label class="f"><small>${L('Data','Fecha','Date')}</small><input type="date" id="teD" value="${esc(E.data||'')}"></label><label class="f"><small>${L('Hora','Hora','Time')}</small><input type="time" id="teH" value="${esc(E.hora||'')}"></label></div>
       <label class="f"><small>🔔 ${L('Lembrete','Recordatorio','Reminder')}</small><select id="teA">${avisos.map(a=>`<option value="${a[0]}" ${String(E.aviso??'')===a[0]?'selected':''}>${a[1]}</option>`).join('')}</select></label>`
-    :`<div class="f"><small>${L('Dias da semana (nenhum = todos)','Días de la semana (ninguno = todos)','Weekdays (none = every day)')}</small><div class="daysel" id="teW">${DSEM().map((d,k)=>`<button type="button" data-w="${k+1}" class="${E.dias.includes(k+1)?'on':''}">${d}</button>`).join('')}</div></div>
+    :`<div class="seg" id="teR" style="margin:4px 0 8px"><button type="button" data-r="sem" class="${(+E.cada||0)>1?'':'on'}">📆 ${L('Dias da semana','Días de la semana','Weekdays')}</button><button type="button" data-r="cada" class="${(+E.cada||0)>1?'on':''}">🔁 ${L('A cada X dias','Cada X días','Every X days')}</button></div>
+      ${(+E.cada||0)>1?`<div class="row2"><label class="f"><small>${L('Repetir a cada (dias)','Repetir cada (días)','Repeat every (days)')}</small><input type="number" id="teK" min="2" max="365" inputmode="numeric" value="${+E.cada}"></label><label class="f"><small>${L('A partir de','A partir del','Starting')}</small><input type="date" id="teI0" value="${esc(E.desde||today())}"></label></div>`
+      :`<div class="f"><small>${L('Dias da semana (nenhum = todos)','Días de la semana (ninguno = todos)','Weekdays (none = every day)')}</small><div class="daysel" id="teW">${DSEM().map((d,k)=>`<button type="button" data-w="${k+1}" class="${E.dias.includes(k+1)?'on':''}">${d}</button>`).join('')}</div></div>`}
       <label class="f"><small>${L('Hora (opcional)','Hora (opcional)','Time (optional)')}</small><input type="time" id="teH" value="${esc(E.hora||'')}"></label>`}
     <label class="f"><small>${L('Nota','Nota','Note')}</small><textarea id="teO" rows="2">${esc(E.nota||'')}</textarea></label>
     ${meu?`<div class="sw"><span>👫 ${L('Compartilhar com','Compartir con','Share with')} ${S.quem==='Taciana'?'Rodrigo':'Taciana'}<br><small style="color:var(--sub)">${L('Aparece na lista e no calendário dos dois','Aparece en la lista y el calendario de los dos','Shows in both lists and calendars')}</small></span><input type="checkbox" id="teP" ${E.partilhada?'checked':''}></div>`:`<p class="hint">${L('Tarefa de','Tarea de','Task by')} ${esc(E.donoNome||'')} · ${L('compartilhada com você: pode marcar como feita e mudar data/hora.','compartida contigo: puedes marcarla como hecha y cambiar fecha/hora.','shared with you: you can tick it and change date/time.')}</p>`}
@@ -190,18 +198,19 @@ function editTarefa(t,preset){
     <button class="btn" id="teS2">${L('Guardar','Guardar','Save')}</button>
     ${!novo&&meu?`<button class="btn del" id="teX">${L('Eliminar tarefa','Eliminar tarea','Delete task')}</button>`:''}
     ${!(typeof FB!=='undefined'&&FB&&FB.user)?`<p class="hint">${L('Sem sincronização, as tarefas ficam só neste celular e «compartilhar» só tem efeito depois de ligar a sincronização (Mais → Sincronização).','Sin sincronización, las tareas quedan solo en este móvil y «compartir» solo funciona tras activar la sincronización (Más → Sincronización).','Without sync, tasks stay on this phone and «share» only works once sync is on (More → Sync).')}</p>`:''}`);
-    const grab=()=>{E.titulo=$('#teN').value.trim();E.nota=$('#teO').value.trim();if($('#teD'))E.data=$('#teD').value;if($('#teH'))E.hora=$('#teH').value;if($('#teA'))E.aviso=$('#teA').value;if($('#teP'))E.partilhada=$('#teP').checked;};
+    const grab=()=>{E.titulo=$('#teN').value.trim();E.nota=$('#teO').value.trim();if($('#teD'))E.data=$('#teD').value;if($('#teH'))E.hora=$('#teH').value;if($('#teA'))E.aviso=$('#teA').value;if($('#teP'))E.partilhada=$('#teP').checked;if($('#teK'))E.cada=Math.max(2,Math.min(365,parseInt($('#teK').value,10)||2));if($('#teI0'))E.desde=$('#teI0').value||today();};
     $('#teC').onclick=closeSheet;
     if($('#teT'))$('#teT').onclick=e=>{const b=e.target.closest('button');if(!b)return;grab();E.tipo=b.dataset.t;E.dias=E.dias||[];draw();};
+    if($('#teR'))$('#teR').onclick=e=>{const b=e.target.closest('button');if(!b)return;grab();if(b.dataset.r==='cada'){E.cada=(+E.cada||0)>1?E.cada:2;E.desde=E.desde||today();}else E.cada=0;draw();};
     if($('#teW'))$('#teW').onclick=e=>{const b=e.target.closest('button');if(!b)return;const k=+b.dataset.w;E.dias=E.dias.includes(k)?E.dias.filter(x=>x!==k):E.dias.concat(k).sort();b.classList.toggle('on');};
     const ok=()=>{grab();if(!E.titulo){toast(L('Escreva o título','Escribe el título','Enter a title'));return;}
       if(novo){const n={id:'T'+uid(),tipo:E.tipo,titulo:E.titulo,nota:E.nota,dono:meuId(),donoNome:S.quem||'',partilhada:!!E.partilhada,criado:new Date().toISOString(),ver:0};
-        if(E.tipo==='pend')Object.assign(n,{data:E.data||'',hora:E.hora||'',aviso:E.aviso,feito:false});else Object.assign(n,{dias:E.dias||[],hora:E.hora||'',feitos:{},desde:today()});
+        if(E.tipo==='pend')Object.assign(n,{data:E.data||'',hora:E.hora||'',aviso:E.aviso,feito:false});else Object.assign(n,{dias:(+E.cada||0)>1?[]:(E.dias||[]),cada:(+E.cada||0)>1?+E.cada:0,hora:E.hora||'',feitos:{},desde:(+E.cada||0)>1?(E.desde||today()):today()});
         S.tarefas.push(n);guardarT(n);toast(L('Tarefa criada','Tarea creada','Task created'));if(n.tipo==='pend'&&n.data){AG.dia=n.data;}}
       else{const x=S.tarefas.find(y=>y.id===t.id);if(!x)return;
         if(meu)Object.assign(x,{titulo:E.titulo,nota:E.nota,partilhada:!!E.partilhada});else x.nota=E.nota;
         if(x.tipo==='pend'){const mud=x.data!==E.data||x.hora!==E.hora||String(x.aviso)!==String(E.aviso);Object.assign(x,{data:E.data||'',hora:E.hora||'',aviso:E.aviso});if(mud)delete x.avisado;}
-        else Object.assign(x,{dias:E.dias||[],hora:E.hora||''});
+        else{Object.assign(x,{dias:(+E.cada||0)>1?[]:(E.dias||[]),cada:(+E.cada||0)>1?+E.cada:0,hora:E.hora||''});if((+E.cada||0)>1)x.desde=E.desde||x.desde||today();}
         guardarT(x);toast(L('Tarefa guardada','Tarea guardada','Task saved'));}
       closeSheet();render();if(typeof verAvisos==='function')verAvisos();};
     $('#teS').onclick=$('#teS2').onclick=ok;
