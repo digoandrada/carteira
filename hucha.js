@@ -23,6 +23,9 @@
 .hz-c.on{background:var(--hzc);color:#fff}
 .hz-c:disabled:not(.on){opacity:.35}
 .hz-c.fut{background:transparent;border:1px dashed var(--line)}
+.hz-v{width:32px;height:32px}
+.hz-st{display:block;font-size:12px;font-weight:600;color:var(--sub);margin-top:2px}
+.hz-iso{display:inline-block;font-size:12px;font-weight:800;color:#fff;background:var(--hzc);border-radius:8px;padding:2px 7px;margin-right:4px;vertical-align:1px}
 .hz-g{margin:10px 0 4px;padding:6px 10px;border-radius:10px;background:var(--hzc);color:#fff;font-weight:700;font-size:15px}
 .hz-bar{height:10px;background:var(--line);border-radius:6px;overflow:hidden;margin:8px 0}.hz-bar i{display:block;height:100%;background:var(--hzc)}
 .hz-big{font-size:26px;font-weight:800}
@@ -85,6 +88,10 @@ function hzFechar(h,s){const ts=hzTarefasAbertas(h);const c=hzCalc(h,s);const ma
   ts.forEach(t=>{const l=[];for(let k=0;k<7;k++){const iso=addDias(s.ini,k);if(hzMarcado(h,s,t.id,iso))l.push(iso);}if(l.length)marcas[t.id]=l;});
   Object.assign(s,{fechada:true,tarefas:ts,marcas,total:c.total,feitas:c.feitas,pct:Math.round(c.pct*1000)/1000,ganho:c.ganho,fechadaEm:new Date().toISOString(),fechadaPor:S.quem||''});
   S.huchamar=S.huchamar.filter(m=>!(m.h===h.id&&m.sem===s.ini));}
+/* número ISO da semana (segunda a domingo; a semana 1 é a que tem a primeira quinta-feira do ano) */
+function hzIsoSem(iso){const d=new Date(iso+'T12:00');const dia=(d.getDay()+6)%7;d.setDate(d.getDate()-dia+3);
+  const ano=d.getFullYear();const q1=new Date(ano,0,4,12);const n=1+Math.round(((d-q1)/864e5-3+((q1.getDay()+6)%7))/7);return {n,ano};}
+function hzIsoTxt(ini){const w=hzIsoSem(ini);return L('S','S','W')+String(w.n).padStart(2,'0')+'/'+w.ano;}
 function hzRange(ini){const o={day:'numeric',month:'short'};const a=new Date(ini+'T12:00'),b=new Date(addDias(ini,6)+'T12:00');
   return a.toLocaleDateString(locale(),o)+' – '+b.toLocaleDateString(locale(),o);}
 const hzPremioTxt=p=>!p?'—':p.tipo==='eur'?fmt(+p.valor||0):(p.texto?'🎁 '+esc(p.texto):L('(prêmio por definir)','(premio por definir)','(prize not set)'));
@@ -99,13 +106,13 @@ function abrirHucha(id){HV={id,ini:null};view='hucha';render();window.scrollTo(0
 function vHucha(){
   hzFecharVencidas();
   const h=hzGet(HV.id)||huchas()[0];if(!h){view='home';render();return;}HV.id=h.id;
-  const atual=semAtual();const ini=HV.ini||atual;const aberta=ini===atual;
-  const s=aberta?hzSem(h,ini,false):hzSem(h,ini);
+  const atual=semAtual();const ini=HV.ini||atual;const aberta=ini===atual;const futura=ini>atual;const passada=ini<atual;
+  const s=hzSem(h,ini);const semDados=passada&&!(s&&s.fechada);
   const ts=hzTarefas(h,s);const c=hzCalc(h,s);const p=(s&&s.premio)||h.premioDef||{tipo:'eur',valor:0};
   const hoje=today();const cl=h.cor+'2E';
   $('#ttl').textContent=L('Cofrinho','Hucha','Piggy bank')+' '+h.nome;
-  const semanas=S.huchasem.filter(x=>x.h===h.id&&x.fechada).map(x=>x.ini).sort();
-  const idx=semanas.indexOf(ini);const ant=aberta?semanas[semanas.length-1]:semanas[idx-1];const seg=aberta?null:(semanas[idx+1]||atual);
+  // navegação livre semana a semana: passadas (fechadas ou sem registos) e futuras (só consulta, sem casas)
+  const ant=ini>addDias(atual,-7*104)?addDias(ini,-7):null;const seg=ini<addDias(atual,7*52)?addDias(ini,7):null;
   // grelha
   const let7=hzLetras();
   let grid=`<div class="hz-row hz-hd"><div class="tn">${L('Tarefas','Tareas','Tasks')}</div>${let7.map((d,k)=>`<div class="${addDias(ini,k)===hoje?'hoje':''}">${d}</div>`).join('')}</div>`;
@@ -113,10 +120,17 @@ function vHucha(){
   const variosG=new Set(ts.map(t=>t.g)).size>1;
   ts.forEach(t=>{if(variosG&&t.g!==gAnt){gAnt=t.g;grid+=`<div class="hz-g">${esc(t.gNome||'')}</div>`;}
     grid+=`<div class="hz-row"><div class="tn">${esc(t.titulo)}</div>${[0,1,2,3,4,5,6].map(k=>{const iso=addDias(ini,k);const on=hzMarcado(h,s,t.id,iso);const fut=iso>hoje;
+      if(futura)return `<div class="hz-v"></div>`;
       return `<button class="hz-c ${on?'on':''} ${fut&&!on?'fut':''}" data-t="${t.id}" data-d="${iso}" ${(!aberta||fut)?'disabled':''} aria-label="${esc(t.titulo)} ${iso}">${on?'✓':''}</button>`;}).join('')}</div>`;});
   if(!ts.length)grid+=`<div class="empty">${L('Sem tarefas ativas. Toque em ⚙️ para criar.','Sin tareas activas. Pulsa ⚙️ para crearlas.','No active tasks. Tap ⚙️ to add some.')}</div>`;
   const pct=Math.round(c.pct*100);
-  const premioCard=aberta?`
+  const pd=h.premioDef||{tipo:'eur',valor:0};
+  const premioCard=futura?`<div class="card"><b>📅 ${L('Semana futura','Semana futura','Future week')}</b>
+      <div style="margin-top:6px">${L('Ainda não se pode marcar. Prêmio por defeito','Aún no se puede marcar. Premio por defecto','Cannot be ticked yet. Default prize')}: ${hzPremioTxt(pd)}</div>
+      <small style="color:var(--sub)">${L('As tarefas são as ativas hoje; podem mudar até a semana começar.','Las tareas son las activas hoy; pueden cambiar hasta que empiece la semana.','Tasks are the ones active today; they may change before the week starts.')}</small></div>`
+    :semDados?`<div class="card"><b>🔒 ${L('Semana sem registros','Semana sin registros','Week without records')}</b>
+      <div style="margin-top:6px">${s?L('Ainda por fechar: abra a app com a sincronização ligada.','Pendiente de cerrar: abre la app con la sincronización activa.','Not closed yet: open the app with sync on.'):L('Não há casas marcadas nem prêmio desta semana.','No hay casillas marcadas ni premio de esta semana.','No ticked boxes or prize for this week.')}</div></div>`
+    :aberta?`
     <div class="card"><b>🏆 ${L('Prêmio desta semana','Premio de esta semana','This week\'s prize')}</b>
       <div class="seg" id="hzTp" style="margin:8px 0"><button data-p="eur" class="${p.tipo==='eur'?'on':''}">💶 ${L('Dinheiro','Dinero','Money')}</button><button data-p="txt" class="${p.tipo!=='eur'?'on':''}">🎁 ${L('Outro prêmio','Otro premio','Other prize')}</button></div>
       <div class="hz-pz">${p.tipo==='eur'?`<input class="search hz-in" id="hzV" inputmode="decimal" style="margin:0" value="${String(+p.valor||0).replace('.',',')}"> <span>€</span>`:`<input class="search hz-in" id="hzX" style="margin:0" value="${esc(p.texto||'')}" placeholder="${L('ex.: ir ao cinema','ej.: ir al cine','e.g. cinema trip')}">`}</div>
@@ -133,20 +147,22 @@ function vHucha(){
   const hist=S.huchasem.filter(x=>x.h===h.id&&x.fechada).sort((a,b)=>b.ini.localeCompare(a.ini));
   $('#view').innerHTML=`<div style="--hzc:${h.cor};--hzl:${cl}">
     <div class="hz-top" style="background:${h.cor}"><div class="nm"><small>${L('Tarefas de','Tareas de','Tasks of')}</small>${esc(h.nome)}</div><button id="hzCfg" aria-label="config">⚙️</button></div>
-    <div class="hz-wk"><button id="hzA" ${ant?'':'disabled'}>‹</button><b>${aberta?L('Esta semana','Esta semana','This week'):'🔒 '+L('Fechada','Cerrada','Closed')} · ${hzRange(ini)}</b><button id="hzS" ${seg?'':'disabled'}>›</button></div>
+    <div class="hz-wk"><button id="hzA" ${ant?'':'disabled'}>‹</button><b><span class="hz-iso">${hzIsoTxt(ini)}</span> ${hzRange(ini)}<small class="hz-st">${aberta?L('Esta semana','Esta semana','This week'):futura?'📅 '+L('Futura · só consulta','Futura · solo consulta','Future · view only'):semDados?'🔒 '+L('Sem registros','Sin registros','No records'):'🔒 '+L('Fechada','Cerrada','Closed')}</small></b><button id="hzS" ${seg?'':'disabled'}>›</button></div>
+    ${aberta?'':`<button class="btn sec" id="hzHoje" style="margin:0 0 10px;padding:8px">↩︎ ${L('Voltar a esta semana','Volver a esta semana','Back to this week')}</button>`}
     <div class="hz-grid">${grid}</div>
     ${premioCard}
     <div class="card"><b>${h.gen==='f'?'👧':'👦'} ${hzNomeApartado(h)}</b>
       <div style="display:flex;align-items:center;justify-content:space-between;gap:10px;margin-top:6px"><div><small style="color:var(--sub)">${L('Pendente de pagamento','Pendiente de pago','To be paid')}</small><div class="hz-big">${fmt(pend)}</div></div>
       <button class="btn" id="hzPag" style="width:auto;margin:0;padding:10px 16px" ${pend>0?'':'disabled'}>💶 ${L('Pagar','Pagar','Pay')}</button></div>
       <small style="color:var(--sub)">${L('Soma dos prêmios em dinheiro das semanas fechadas menos os pagamentos.','Suma de los premios en dinero de las semanas cerradas menos los pagos.','Money prizes of closed weeks minus payments.')}</small></div>
-    ${hist.length?`<div class="day"><span>${L('Semanas fechadas','Semanas cerradas','Closed weeks')}</span></div><div class="list">${hist.map(x=>`<div class="item" data-sem="${x.ini}"><div class="mid"><div>${hzRange(x.ini)}</div><small>${Math.round((x.pct||0)*100)} % · ${hzPremioTxt(x.premio)}${x.premio&&x.premio.tipo!=='eur'&&x.entregue?' ✓':''}</small></div><div class="val">${x.premio&&x.premio.tipo==='eur'?fmt(x.ganho||0):''}</div></div>`).join('')}</div>`:''}
+    ${hist.length?`<div class="day"><span>${L('Semanas fechadas','Semanas cerradas','Closed weeks')}</span></div><div class="list">${hist.map(x=>`<div class="item" data-sem="${x.ini}"><div class="mid"><div>${hzIsoTxt(x.ini)} · ${hzRange(x.ini)}</div><small>${Math.round((x.pct||0)*100)} % · ${hzPremioTxt(x.premio)}${x.premio&&x.premio.tipo!=='eur'&&x.entregue?' ✓':''}</small></div><div class="val">${x.premio&&x.premio.tipo==='eur'?fmt(x.ganho||0):''}</div></div>`).join('')}</div>`:''}
     ${pags.length?`<div class="day"><span>${L('Pagamentos','Pagos','Payments')}</span></div><div class="list">${pags.map(x=>`<div class="item" data-pag="${x.id}"><div class="mid"><div>${new Date(x.data+'T12:00').toLocaleDateString(locale())}</div><small>${esc(x.por||'')}${x.nota?' · '+esc(x.nota):''}</small></div><div class="val neg">−${fmt(+x.valor||0)}</div></div>`).join('')}</div>`:''}
   </div>`;
   // eventos
   $('#hzCfg').onclick=()=>hzConfig(h);
-  $('#hzA').onclick=()=>{if(ant){HV.ini=ant;render();}};
+  $('#hzA').onclick=()=>{if(ant){HV.ini=ant===atual?null:ant;render();}};
   $('#hzS').onclick=()=>{if(seg){HV.ini=seg===atual?null:seg;render();}};
+  if($('#hzHoje'))$('#hzHoje').onclick=()=>{HV.ini=null;render();};
   document.querySelectorAll('.hz-c[data-t]').forEach(b=>b.onclick=()=>{const tid=b.dataset.t,iso=b.dataset.d;const id=h.id+'_'+tid+'_'+iso;
     hzSem(h,ini,true);const i=S.huchamar.findIndex(m=>m.id===id);
     if(i>=0)S.huchamar.splice(i,1);else S.huchamar.push({id,h:h.id,sem:ini,t:tid,d:iso,por:S.quem||''});
