@@ -1,0 +1,271 @@
+/* =====================================================================
+   Mi Casa · portada, calendário e tarefas, lembretes e ajuda
+   (depende de index.html: S, save, render, openSheet, closeSheet, toast,
+    esc, cur, ym, addMonths, isoDate, today, pad, uid, fmt, LANG, locale)
+   ===================================================================== */
+'use strict';
+/* texto em 3 idiomas: L('pt-BR','es','en') */
+function L(pt,es,en){const g=LANG();return g==='es'?(es??pt):g==='en'?(en??pt):pt;}
+
+(function css(){const st=document.createElement('style');st.textContent=`
+.hero{padding:6px 4px 12px}.hero h2{margin:0;font-size:26px}.hero p{margin:2px 0 0;color:var(--sub);font-size:14px}
+.tiles{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin:0 0 12px}
+.tile{background:var(--card);border-radius:18px;padding:14px;border:0;text-align:left;color:var(--txt);min-height:112px;display:flex;flex-direction:column;gap:4px;box-shadow:0 1px 2px rgba(0,0,0,.05);position:relative;overflow:hidden;cursor:pointer}
+.tile .ti{font-size:30px;line-height:1}.tile b{font-size:16px}.tile small{color:var(--sub);font-size:12.5px}
+.tile .tv{font-weight:700;font-size:15px;margin-top:auto}
+.tile.wide{grid-column:1/-1;min-height:90px;flex-direction:row;align-items:center;gap:14px}
+.tile.wide .tw{display:flex;flex-direction:column;gap:2px;flex:1;min-width:0}
+.tile::after{content:'';position:absolute;right:-18px;bottom:-18px;width:70px;height:70px;border-radius:50%;background:var(--tc,#5B9BD5);opacity:.13}
+.tk{display:flex;align-items:flex-start;gap:10px;padding:10px 12px;border-bottom:1px solid var(--line);background:var(--card)}
+.tk:last-child{border-bottom:0}
+.tk input[type=checkbox]{width:24px;height:24px;flex:none;margin-top:1px;accent-color:var(--grn)}
+.tk .tt{flex:1;min-width:0}.tk .tt div{overflow:hidden;text-overflow:ellipsis}
+.tk .tt small{display:block;color:var(--sub);font-size:12.5px;margin-top:2px}
+.tk.done .tt div{text-decoration:line-through;color:var(--sub)}
+.tk .ed{border:0;background:none;color:var(--pri2);font-size:15px;padding:2px 4px}
+.chip{display:inline-block;font-size:11px;padding:1px 7px;border-radius:9px;background:#E2EFDA;color:#375623;margin-left:4px;vertical-align:1px}
+.chip.sh{background:#EDE7F6;color:#5E35B1}.chip.late{background:#FCE8E6;color:#B3261E}.chip.ow{background:#DDEBF7;color:#1F4E78}
+.cal{background:var(--card);border-radius:var(--r);padding:8px;margin-bottom:12px}
+.cal .wk,.cal .gr{display:grid;grid-template-columns:repeat(7,1fr);gap:2px;text-align:center}
+.cal .wk div{font-size:11px;color:var(--sub);padding:4px 0;text-transform:uppercase}
+.cal .gr button{border:0;background:none;border-radius:10px;min-height:46px;padding:4px 0;color:var(--txt);font-size:14px;display:flex;flex-direction:column;align-items:center;gap:3px}
+.cal .gr button.out{color:var(--sub);opacity:.45}
+.cal .gr button.hoje span{background:var(--pri2);color:#fff;border-radius:50%;width:26px;height:26px;display:flex;align-items:center;justify-content:center}
+.cal .gr button.sel{background:#DDEBF7}
+:root[data-theme="dark"] .cal .gr button.sel{background:#1F3A56}
+.cal .dots{display:flex;gap:2px;height:6px}.cal .dots i{width:6px;height:6px;border-radius:50%;background:var(--pri2)}
+.cal .dots i.sh{background:#7E57C2}.cal .dots i.ok{background:#9AA0A6}
+.prog{height:8px;background:var(--line);border-radius:4px;overflow:hidden;margin:6px 0 2px}.prog i{display:block;height:100%;background:var(--grn)}
+.daysel{display:flex;gap:4px;flex-wrap:wrap;margin:6px 0}
+.daysel button{border:1px solid var(--line);background:var(--card);color:var(--txt);border-radius:16px;padding:6px 10px;font-size:13px}
+.daysel button.on{background:var(--pri2);color:#fff;border-color:var(--pri2)}
+.alertbar{background:#FFF4E5;color:#7a4100;border-radius:var(--r);padding:10px 12px;margin:0 0 12px;font-size:14px}
+:root[data-theme="dark"] .alertbar{background:#3a2a12;color:#ffcf8a}
+.hlp details{background:var(--card);border-radius:var(--r);margin:0 0 8px;padding:0 12px}
+.hlp summary{padding:12px 0;font-weight:600;cursor:pointer;list-style:none;display:flex;gap:8px;align-items:center}
+.hlp summary::-webkit-details-marker{display:none}
+.hlp summary::after{content:'›';margin-left:auto;color:var(--sub);transition:transform .2s}
+.hlp details[open] summary::after{transform:rotate(90deg)}
+.hlp .hb{padding:0 0 12px;font-size:14.5px;line-height:1.45}.hlp .hb ol,.hlp .hb ul{padding-left:20px;margin:6px 0}
+.hlp .hb li{margin:3px 0}
+.hlp mark{background:#FFF2CC;color:inherit;border-radius:3px}
+.tour{position:fixed;inset:0;z-index:70;pointer-events:none}
+.tour .hole{position:fixed;border-radius:14px;box-shadow:0 0 0 9999px rgba(0,0,0,.62);transition:all .25s;pointer-events:none}
+.tour .bub{position:fixed;left:16px;right:16px;background:var(--card);color:var(--txt);border-radius:16px;padding:14px;pointer-events:auto;box-shadow:0 6px 24px rgba(0,0,0,.3)}
+.tour .bub b{display:block;font-size:16px;margin-bottom:4px}
+.tour .bub .bt{display:flex;justify-content:space-between;align-items:center;margin-top:10px}
+.tour .bub button{border:0;border-radius:10px;padding:9px 14px;font-weight:600;background:var(--pri2);color:#fff}
+.tour .bub button.sk{background:none;color:var(--sub)}
+`;document.head.appendChild(st);})();
+
+/* ---------------- dados ---------------- */
+function tInit(){S.tarefas=S.tarefas||[];S.ui=S.ui||{};}
+tInit();
+const DSEM=()=>[L('Seg','Lun','Mon'),L('Ter','Mar','Tue'),L('Qua','Mié','Wed'),L('Qui','Jue','Thu'),L('Sex','Vie','Fri'),L('Sáb','Sáb','Sat'),L('Dom','Dom','Sun')];
+const dowIso=iso=>{const d=new Date(iso+'T12:00').getDay();return d===0?7:d;}; // 1=seg … 7=dom
+function meuId(){return (typeof FB!=='undefined'&&FB&&FB.user&&FB.user.email)||(typeof SY!=='undefined'&&SY.email)||S.quem||'eu';}
+function souDono(t){return t.dono===meuId()||(!!S.quem&&t.donoNome===S.quem&&!String(t.dono).includes('@'))||t.dono===S.quem;}
+function visivel(t){return souDono(t)||t.partilhada;}
+function tarefas(tipo){return (S.tarefas||[]).filter(t=>t.estado!=='excluido'&&visivel(t)&&(!tipo||t.tipo===tipo));}
+function rotinaHoje(t,iso){return t.tipo==='rot'&&(!t.dias||!t.dias.length||t.dias.includes(dowIso(iso)))&&(!t.desde||iso>=t.desde);}
+function rotFeita(t,iso){return !!(t.feitos&&t.feitos[iso]);}
+function quando(t){if(!t.data)return '';const d=new Date(t.data+'T12:00');
+  let s=d.toLocaleDateString(locale(),{weekday:'short',day:'2-digit',month:'short'});if(t.hora)s+=' · '+t.hora;return s;}
+function atrasada(t){if(t.tipo!=='pend'||t.feito||!t.data)return false;const n=new Date();const lim=new Date(t.data+'T'+(t.hora||'23:59'));return lim<n;}
+function donoTxt(t){if(souDono(t))return t.partilhada?'<span class="chip sh">'+L('compartilhada','compartida','shared')+'</span>':'';
+  return '<span class="chip ow">'+esc(t.donoNome||'?')+'</span><span class="chip sh">'+L('compartilhada','compartida','shared')+'</span>';}
+function guardarT(t){t.ver=(t.ver||0)+1;t.mod=new Date().toISOString();save();}
+
+/* ---------------- portada ---------------- */
+function vHome(){
+  const t=totals(monthRecs(cur));const hojeIso=today();
+  let tot=0;S.contas.forEach(c=>tot+=accSaldo(c,cur));
+  const pend=tarefas('pend').filter(x=>!x.feito);const hojeP=pend.filter(x=>x.data===hojeIso);
+  const rot=tarefas('rot').filter(x=>rotinaHoje(x,hojeIso));const rotOk=rot.filter(x=>rotFeita(x,hojeIso)).length;
+  const late=pend.filter(atrasada).length;
+  const tm=S.cats.filter(c=>c.tipo==='D').reduce((a,c)=>a+(+c.meta||0),0);
+  const h=new Date().getHours();const sau=h<12?L('Bom dia','Buenos días','Good morning'):h<20?L('Boa tarde','Buenas tardes','Good afternoon'):L('Boa noite','Buenas noches','Good evening');
+  const dataTxt=new Date().toLocaleDateString(locale(),{weekday:'long',day:'numeric',month:'long'});
+  const tile=(v,ic,cor,tit,sub,val,cls)=>`<button class="tile ${cls||''}" data-go="${v}" style="--tc:${cor}"><div class="ti">${ic}</div>${cls==='wide'?`<div class="tw"><b>${tit}</b><small>${sub}</small><div class="tv">${val}</div></div>`:`<b>${tit}</b><small>${sub}</small><div class="tv">${val}</div>`}</button>`;
+  const proximas=pend.filter(x=>x.data).sort((a,b)=>(a.data+(a.hora||'99')).localeCompare(b.data+(b.hora||'99'))).slice(0,3);
+  $('#view').innerHTML=`<div class="hero"><h2>${sau}${S.quem?', '+esc(S.quem):''}</h2><p>${esc(dataTxt.charAt(0).toUpperCase()+dataTxt.slice(1))}</p></div>
+  ${typeof avisosPendentesHtml==='function'?avisosPendentesHtml():''}
+  <div class="tiles">
+    ${tile('cart','💳','#ED7D31',L('Carteira','Cartera','Wallet'),L('Contas, cartões e saldo','Cuentas, tarjetas y saldo','Accounts, cards and balance'),fmt(r2(tot)))}
+    ${tile('regs','📋','#5B9BD5',L('Registros','Registro','Records'),L('Movimentos do mês','Movimientos del mes','This month\'s transactions'),monthRecs(cur).length+' · '+fmt(t.desp))}
+    ${tile('stats','📊','#70AD47',L('Estatísticas','Estadística','Statistics'),L('Gastos por categoria','Gastos por categoría','Spending by category'),fmt(t.desp))}
+    ${tile('budget','🎯','#FFC000',L('Orçamento','Presupuesto','Budget'),L('Disponível no mês','Disponible en el mes','Left this month'),fmt(r2(tm-t.desp)))}
+    ${tile('agenda','📅','#7E57C2',L('Calendário e tarefas','Calendario y tareas','Calendar and tasks'),
+      L('Hoje: ','Hoy: ','Today: ')+hojeP.length+' '+L('pendência(s)','pendiente(s)','to-do(s)')+' · '+L('rotina','rutina','routine')+' '+rotOk+'/'+rot.length+(late?' · <span class="neg">'+late+' '+L('atrasada(s)','atrasada(s)','overdue')+'</span>':''),
+      proximas.length?proximas.map(x=>'• '+esc(x.titulo)+' <small>'+quando(x)+'</small>').join('<br>'):L('Sem tarefas com data','Sin tareas con fecha','No dated tasks'),'wide')}
+  </div>
+  <div class="list menu">
+    <div class="item" data-go="help"><div class="ico" style="background:#E2EFDA">❓</div><div class="mid"><div>${L('Ajuda e manual','Ayuda y manual','Help and manual')}</div><small>${L('Guia interativo, manual e downloads','Guía interactiva, manual y descargas','Interactive guide, manual and downloads')}</small></div><div class="val" style="color:var(--sub)">›</div></div>
+  </div>`;
+  document.querySelectorAll('[data-go]').forEach(b=>b.onclick=()=>{const v=b.dataset.go;if(v==='help'){openHelp();return;}view=v;render();window.scrollTo(0,0);});
+}
+
+/* ---------------- calendário e tarefas ---------------- */
+let AG={aba:'hoje',dia:null};
+function vAgenda(){
+  tInit();const hojeIso=today();if(!AG.dia||ym(AG.dia)!==cur)AG.dia=(ym(hojeIso)===cur)?hojeIso:cur+'-01';
+  const abas=[['hoje','☑️',L('Rotina','Rutina','Routine')],['pend','📌',L('Pendências','Pendientes','To-dos')],['cal','🗓️',L('Calendário','Calendario','Calendar')]];
+  let body='';
+  if(AG.aba==='hoje')body=htmlRotina(hojeIso);
+  else if(AG.aba==='pend')body=htmlPend();
+  else body=htmlCal();
+  $('#view').innerHTML=`${typeof avisosPendentesHtml==='function'?avisosPendentesHtml():''}
+  <div class="seg" id="agT">${abas.map(a=>`<button data-a="${a[0]}" class="${AG.aba===a[0]?'on':''}">${a[1]} ${a[2]}</button>`).join('')}</div>${body}`;
+  $('#agT').onclick=e=>{const b=e.target.closest('button');if(!b)return;AG.aba=b.dataset.a;vAgenda();};
+  bindTarefas();
+}
+function itemTarefa(t,iso){
+  const rot=t.tipo==='rot';const ok=rot?rotFeita(t,iso):t.feito;
+  const sub=[];
+  if(rot){const d=(!t.dias||!t.dias.length||t.dias.length===7)?L('todos os dias','todos los días','every day'):t.dias.map(k=>DSEM()[k-1]).join(' ');sub.push('🔁 '+d+(t.hora?' · '+t.hora:''));}
+  else if(t.data)sub.push('🗓️ '+quando(t)+(t.aviso!=null&&t.aviso!==''&&t.hora?' · 🔔':''));
+  if(ok&&!rot&&t.feitoPor&&t.partilhada)sub.push('✔ '+esc(t.feitoPor));
+  if(ok&&rot&&t.feitos[iso]&&t.partilhada&&t.feitos[iso]!==true)sub.push('✔ '+esc(t.feitos[iso]));
+  if(t.nota)sub.push(esc(t.nota));
+  return `<div class="tk ${ok?'done':''}"><input type="checkbox" data-tk="${t.id}" data-iso="${iso||''}" ${ok?'checked':''} aria-label="${esc(t.titulo)}">
+    <div class="tt"><div>${esc(t.titulo)}${donoTxt(t)}${atrasada(t)?'<span class="chip late">'+L('atrasada','atrasada','overdue')+'</span>':''}</div>${sub.length?'<small>'+sub.join(' · ')+'</small>':''}</div>
+    <button class="ed" data-te="${t.id}" aria-label="${L('Editar','Editar','Edit')}">✎</button></div>`;
+}
+function htmlRotina(iso){
+  const l=tarefas('rot').filter(t=>rotinaHoje(t,iso)).sort((a,b)=>(a.hora||'99').localeCompare(b.hora||'99')||a.titulo.localeCompare(b.titulo));
+  const ok=l.filter(t=>rotFeita(t,iso)).length;const outras=tarefas('rot').filter(t=>!rotinaHoje(t,iso));
+  const d=new Date(iso+'T12:00').toLocaleDateString(locale(),{weekday:'long',day:'numeric',month:'long'});
+  return `<div class="card"><b>${L('Rotina de hoje','Rutina de hoy','Today\'s routine')}</b> · <span style="color:var(--sub)">${esc(d)}</span>
+    <div class="prog"><i style="width:${l.length?Math.round(ok/l.length*100):0}%"></i></div><small style="color:var(--sub)">${ok}/${l.length} ${L('feitas','hechas','done')}</small></div>
+    ${l.length?`<div class="list">${l.map(t=>itemTarefa(t,iso)).join('')}</div>`:`<div class="empty">${L('Sem tarefas de rotina para hoje.','No hay tareas de rutina para hoy.','No routine tasks for today.')}<br>${L('Toque em <b>+</b> e escolha «Rotina diária».','Pulsa <b>+</b> y elige «Rutina diaria».','Tap <b>+</b> and choose «Daily routine».')}</div>`}
+    ${outras.length?`<div class="day"><span>${L('Outros dias','Otros días','Other days')}</span></div><div class="list">${outras.map(t=>itemTarefa(t,iso).replace('<input type="checkbox"','<input type="checkbox" disabled')).join('')}</div>`:''}
+    <p class="hint">${L('A lista recomeça todos os dias. As rotinas compartilhadas podem ser marcadas por qualquer um dos dois.','La lista se reinicia cada día. Las rutinas compartidas las puede marcar cualquiera de los dos.','The list restarts every day. Shared routines can be ticked by either of you.')}</p>`;
+}
+function htmlPend(){
+  const all=tarefas('pend');const abertas=all.filter(t=>!t.feito).sort((a,b)=>((a.data||'9999')+(a.hora||'99')).localeCompare((b.data||'9999')+(b.hora||'99')));
+  const feitas=all.filter(t=>t.feito).sort((a,b)=>(b.feitoEm||'').localeCompare(a.feitoEm||'')).slice(0,30);
+  return `${abertas.length?`<div class="list">${abertas.map(t=>itemTarefa(t)).join('')}</div>`:`<div class="empty">${L('Nenhuma pendência. Toque em <b>+</b> para criar.','Ningún pendiente. Pulsa <b>+</b> para crear uno.','No to-dos. Tap <b>+</b> to add one.')}</div>`}
+    ${feitas.length?`<div class="day"><span>${L('Concluídas','Hechas','Done')} (${feitas.length})</span><button class="lnk" id="tLimpa" style="font-size:13px;padding:0">${L('Apagar concluídas','Borrar hechas','Clear done')}</button></div><div class="list">${feitas.map(t=>itemTarefa(t)).join('')}</div>`:''}
+    <button class="btn sec" id="tIcsAll" style="margin-top:12px">📅 ${L('Enviar as próximas ao calendário do iPhone','Enviar las próximas al calendario del iPhone','Send upcoming to the iPhone calendar')}</button>`;
+}
+function htmlCal(){
+  const [y,m]=cur.split('-').map(Number);const first=new Date(y,m-1,1);const off=(first.getDay()+6)%7;const nd=new Date(y,m,0).getDate();
+  const hojeIso=today();const pend=tarefas('pend').filter(t=>t.data&&ym(t.data)===cur);
+  let cells='';const start=new Date(y,m-1,1-off);
+  for(let k=0;k<42;k++){const d=new Date(start);d.setDate(start.getDate()+k);const iso=isoDate(d);const out=ym(iso)!==cur;if(k>=35&&out&&d.getDate()<8)break;
+    const pl=pend.filter(t=>t.data===iso);const dots=pl.slice(0,4).map(t=>`<i class="${t.feito?'ok':t.partilhada?'sh':''}"></i>`).join('');
+    cells+=`<button data-day="${iso}" class="${out?'out':''} ${iso===hojeIso?'hoje':''} ${iso===AG.dia?'sel':''}"><span>${d.getDate()}</span><div class="dots">${dots}</div></button>`;}
+  const iso=AG.dia;const dl=tarefas('pend').filter(t=>t.data===iso).sort((a,b)=>(a.hora||'99').localeCompare(b.hora||'99'));
+  const rl=tarefas('rot').filter(t=>rotinaHoje(t,iso));
+  const dTxt=new Date(iso+'T12:00').toLocaleDateString(locale(),{weekday:'long',day:'numeric',month:'long'});
+  return `<div class="cal"><div class="wk">${DSEM().map(x=>`<div>${x}</div>`).join('')}</div><div class="gr" id="calG">${cells}</div></div>
+    <div class="day"><span>${esc(dTxt.charAt(0).toUpperCase()+dTxt.slice(1))}</span><button class="lnk" id="tNovoDia" style="font-size:13px;padding:0">＋ ${L('Nova neste dia','Nueva este día','New on this day')}</button></div>
+    ${dl.length?`<div class="list">${dl.map(t=>itemTarefa(t)).join('')}</div>`:`<div class="empty" style="padding:14px">${L('Nada planejado neste dia.','Nada planificado este día.','Nothing planned on this day.')}</div>`}
+    ${rl.length?`<div class="day"><span>${L('Rotina do dia','Rutina del día','Routine of the day')} (${rl.length})</span></div><div class="list">${rl.map(t=>itemTarefa(t,iso)).join('')}</div>`:''}
+    <p class="hint">● ${L('minha','mía','mine')} · <span style="color:#7E57C2">●</span> ${L('compartilhada','compartida','shared')} · <span style="color:#9AA0A6">●</span> ${L('concluída','hecha','done')}. ${L('Use ‹ › no topo para mudar de mês.','Usa ‹ › arriba para cambiar de mes.','Use ‹ › at the top to change month.')}</p>`;
+}
+function bindTarefas(){
+  document.querySelectorAll('[data-tk]').forEach(c=>c.onchange=()=>{const t=S.tarefas.find(x=>x.id===c.dataset.tk);if(!t)return;
+    if(t.tipo==='rot'){const iso=c.dataset.iso||today();t.feitos=t.feitos||{};if(c.checked)t.feitos[iso]=S.quem||true;else delete t.feitos[iso];
+      const lim=isoDate(new Date(Date.now()-60*864e5));Object.keys(t.feitos).forEach(k=>{if(k<lim)delete t.feitos[k];});}
+    else{t.feito=c.checked;t.feitoEm=c.checked?new Date().toISOString():'';t.feitoPor=c.checked?(S.quem||''):'';}
+    guardarT(t);render();});
+  document.querySelectorAll('[data-te]').forEach(b=>b.onclick=()=>editTarefa(S.tarefas.find(x=>x.id===b.dataset.te)));
+  if($('#calG'))$('#calG').onclick=e=>{const b=e.target.closest('button');if(!b)return;AG.dia=b.dataset.day;if(ym(AG.dia)!==cur)cur=ym(AG.dia);render();};
+  if($('#tNovoDia'))$('#tNovoDia').onclick=()=>editTarefa(null,{tipo:'pend',data:AG.dia});
+  if($('#tLimpa'))$('#tLimpa').onclick=()=>confirmBox(L('Apagar as pendências concluídas?','¿Borrar los pendientes hechos?','Delete completed to-dos?'),()=>{
+    S.tarefas=S.tarefas.filter(t=>!(t.tipo==='pend'&&t.feito&&souDono(t)));save();closeSheet();render();});
+  if($('#tIcsAll'))$('#tIcsAll').onclick=()=>{const l=tarefas('pend').filter(t=>!t.feito&&t.data&&t.data>=today());if(!l.length){toast(L('Sem pendências com data futura','Sin pendientes con fecha futura','No upcoming dated to-dos'));return;}abrirIcs(l,'mi-casa-tarefas.ics');};
+}
+function novaTarefa(){editTarefa(null,{tipo:AG.aba==='hoje'?'rot':'pend',data:AG.aba==='cal'?AG.dia:''});}
+function editTarefa(t,preset){
+  tInit();const novo=!t;const meu=novo||souDono(t);
+  const E={...(t||{tipo:'pend',titulo:'',nota:'',data:'',hora:'',aviso:'15',partilhada:false,dias:[]}),...(preset||{})};
+  if(E.tipo==='rot'&&!E.dias)E.dias=[];
+  const avisos=[['',L('Sem aviso','Sin aviso','No reminder')],['0',L('Na hora','A la hora','At time')],['15','15 min'],['30','30 min'],['60','1 h'],['120','2 h'],['1440',L('1 dia antes','1 día antes','1 day before')]];
+  const draw=()=>{
+    openSheet(`<div class="top"><button class="lnk" id="teC">${L('Cancelar','Cancelar','Cancel')}</button><h2>${novo?L('Nova tarefa','Nueva tarea','New task'):L('Editar tarefa','Editar tarea','Edit task')}</h2><button class="lnk" id="teS"><b>${L('Guardar','Guardar','Save')}</b></button></div>
+    ${novo?`<div class="seg" id="teT"><button data-t="pend" class="${E.tipo==='pend'?'on':''}">📌 ${L('Pendência','Pendiente','To-do')}</button><button data-t="rot" class="${E.tipo==='rot'?'on':''}">☑️ ${L('Rotina diária','Rutina diaria','Daily routine')}</button></div>`:''}
+    <label class="f"><small>${L('Título','Título','Title')}</small><input id="teN" value="${esc(E.titulo)}" placeholder="${E.tipo==='rot'?L('ex.: Lavar a louça','ej.: Fregar los platos','e.g. Do the dishes'):L('ex.: Pagar o IBI','ej.: Pagar el IBI','e.g. Pay property tax')}" ${meu?'':'readonly'}></label>
+    ${E.tipo==='pend'?`<div class="row2"><label class="f"><small>${L('Data','Fecha','Date')}</small><input type="date" id="teD" value="${esc(E.data||'')}"></label><label class="f"><small>${L('Hora','Hora','Time')}</small><input type="time" id="teH" value="${esc(E.hora||'')}"></label></div>
+      <label class="f"><small>🔔 ${L('Lembrete','Recordatorio','Reminder')}</small><select id="teA">${avisos.map(a=>`<option value="${a[0]}" ${String(E.aviso??'')===a[0]?'selected':''}>${a[1]}</option>`).join('')}</select></label>`
+    :`<div class="f"><small>${L('Dias da semana (nenhum = todos)','Días de la semana (ninguno = todos)','Weekdays (none = every day)')}</small><div class="daysel" id="teW">${DSEM().map((d,k)=>`<button type="button" data-w="${k+1}" class="${E.dias.includes(k+1)?'on':''}">${d}</button>`).join('')}</div></div>
+      <label class="f"><small>${L('Hora (opcional)','Hora (opcional)','Time (optional)')}</small><input type="time" id="teH" value="${esc(E.hora||'')}"></label>`}
+    <label class="f"><small>${L('Nota','Nota','Note')}</small><textarea id="teO" rows="2">${esc(E.nota||'')}</textarea></label>
+    ${meu?`<div class="sw"><span>👫 ${L('Compartilhar com','Compartir con','Share with')} ${S.quem==='Taciana'?'Rodrigo':'Taciana'}<br><small style="color:var(--sub)">${L('Aparece na lista e no calendário dos dois','Aparece en la lista y el calendario de los dos','Shows in both lists and calendars')}</small></span><input type="checkbox" id="teP" ${E.partilhada?'checked':''}></div>`:`<p class="hint">${L('Tarefa de','Tarea de','Task by')} ${esc(E.donoNome||'')} · ${L('compartilhada com você: pode marcar como feita e mudar data/hora.','compartida contigo: puedes marcarla como hecha y cambiar fecha/hora.','shared with you: you can tick it and change date/time.')}</p>`}
+    ${E.tipo==='pend'?`<button class="btn sec" id="teI">📅 ${L('Adicionar ao calendário do iPhone','Añadir al calendario del iPhone','Add to iPhone calendar')}</button>`:''}
+    <button class="btn" id="teS2">${L('Guardar','Guardar','Save')}</button>
+    ${!novo&&meu?`<button class="btn del" id="teX">${L('Eliminar tarefa','Eliminar tarea','Delete task')}</button>`:''}
+    ${!(typeof FB!=='undefined'&&FB&&FB.user)?`<p class="hint">${L('Sem sincronização, as tarefas ficam só neste celular e «compartilhar» só tem efeito depois de ligar a sincronização (Mais → Sincronização).','Sin sincronización, las tareas quedan solo en este móvil y «compartir» solo funciona tras activar la sincronización (Más → Sincronización).','Without sync, tasks stay on this phone and «share» only works once sync is on (More → Sync).')}</p>`:''}`);
+    const grab=()=>{E.titulo=$('#teN').value.trim();E.nota=$('#teO').value.trim();if($('#teD'))E.data=$('#teD').value;if($('#teH'))E.hora=$('#teH').value;if($('#teA'))E.aviso=$('#teA').value;if($('#teP'))E.partilhada=$('#teP').checked;};
+    $('#teC').onclick=closeSheet;
+    if($('#teT'))$('#teT').onclick=e=>{const b=e.target.closest('button');if(!b)return;grab();E.tipo=b.dataset.t;E.dias=E.dias||[];draw();};
+    if($('#teW'))$('#teW').onclick=e=>{const b=e.target.closest('button');if(!b)return;const k=+b.dataset.w;E.dias=E.dias.includes(k)?E.dias.filter(x=>x!==k):E.dias.concat(k).sort();b.classList.toggle('on');};
+    const ok=()=>{grab();if(!E.titulo){toast(L('Escreva o título','Escribe el título','Enter a title'));return;}
+      if(novo){const n={id:'T'+uid(),tipo:E.tipo,titulo:E.titulo,nota:E.nota,dono:meuId(),donoNome:S.quem||'',partilhada:!!E.partilhada,criado:new Date().toISOString(),ver:0};
+        if(E.tipo==='pend')Object.assign(n,{data:E.data||'',hora:E.hora||'',aviso:E.aviso,feito:false});else Object.assign(n,{dias:E.dias||[],hora:E.hora||'',feitos:{},desde:today()});
+        S.tarefas.push(n);guardarT(n);toast(L('Tarefa criada','Tarea creada','Task created'));if(n.tipo==='pend'&&n.data){AG.dia=n.data;}}
+      else{const x=S.tarefas.find(y=>y.id===t.id);if(!x)return;
+        if(meu)Object.assign(x,{titulo:E.titulo,nota:E.nota,partilhada:!!E.partilhada});else x.nota=E.nota;
+        if(x.tipo==='pend'){const mud=x.data!==E.data||x.hora!==E.hora||String(x.aviso)!==String(E.aviso);Object.assign(x,{data:E.data||'',hora:E.hora||'',aviso:E.aviso});if(mud)delete x.avisado;}
+        else Object.assign(x,{dias:E.dias||[],hora:E.hora||''});
+        guardarT(x);toast(L('Tarefa guardada','Tarea guardada','Task saved'));}
+      closeSheet();render();if(typeof verAvisos==='function')verAvisos();};
+    $('#teS').onclick=$('#teS2').onclick=ok;
+    if($('#teI'))$('#teI').onclick=()=>{grab();if(!E.data){toast(L('Indique a data','Indica la fecha','Set a date'));return;}abrirIcs([{...E,id:E.id||('T'+Date.now())}],'tarefa.ics');};
+    if($('#teX'))$('#teX').onclick=()=>confirmBox(L('Eliminar esta tarefa?','¿Eliminar esta tarea?','Delete this task?'),()=>{S.tarefas=S.tarefas.filter(y=>y.id!==t.id);save();closeSheet();render();});
+  };
+  draw();
+}
+
+/* ---------------- calendário do iPhone (.ics com alarme) ---------------- */
+function icsTxt(lista){
+  const e=s=>String(s||'').replace(/\\/g,'\\\\').replace(/;/g,'\\;').replace(/,/g,'\\,').replace(/\r?\n/g,'\\n');
+  const st=new Date().toISOString().replace(/[-:]/g,'').replace(/\.\d+/,'');
+  const L2=['BEGIN:VCALENDAR','VERSION:2.0','PRODID:-//Mi Casa//Tarefas//PT','CALSCALE:GREGORIAN','METHOD:PUBLISH'];
+  lista.forEach(t=>{const d=t.data.replace(/-/g,'');
+    L2.push('BEGIN:VEVENT','UID:'+t.id+'@mi-casa','DTSTAMP:'+st,'SUMMARY:'+e(t.titulo));
+    if(t.hora){const h=t.hora.replace(':','')+'00';const fim=new Date(t.data+'T'+t.hora);fim.setMinutes(fim.getMinutes()+30);
+      L2.push('DTSTART:'+d+'T'+h,'DTEND:'+isoDate(fim).replace(/-/g,'')+'T'+pad(fim.getHours())+pad(fim.getMinutes())+'00');}
+    else{const n=new Date(t.data+'T12:00');n.setDate(n.getDate()+1);L2.push('DTSTART;VALUE=DATE:'+d,'DTEND;VALUE=DATE:'+isoDate(n).replace(/-/g,''));}
+    if(t.nota)L2.push('DESCRIPTION:'+e(t.nota));
+    if(t.aviso!==''&&t.aviso!=null){const mins=+t.aviso;L2.push('BEGIN:VALARM','ACTION:DISPLAY','DESCRIPTION:'+e(t.titulo),
+      t.hora?('TRIGGER:-PT'+mins+'M'):('TRIGGER:'+(mins>=1440?'-PT15H':'PT9H')),'END:VALARM');}
+    L2.push('END:VEVENT');});
+  L2.push('END:VCALENDAR');return L2.join('\r\n')+'\r\n';
+}
+function abrirIcs(lista,nome){
+  const txt=icsTxt(lista);
+  // iPhone: abrir o .ics mostra «Adicionar ao Calendário»; noutros sistemas descarrega o ficheiro
+  const blob=new Blob([txt],{type:'text/calendar'});const url=URL.createObjectURL(blob);
+  const a=document.createElement('a');a.href=url;a.download=nome;a.rel='noopener';
+  if(/iPhone|iPad|iPod/.test(navigator.userAgent)){a.removeAttribute('download');a.target='_blank';}
+  document.body.appendChild(a);a.click();setTimeout(()=>{URL.revokeObjectURL(url);a.remove();},60000);
+  toast(L('Calendário: confirme «Adicionar»','Calendario: confirma «Añadir»','Calendar: confirm «Add»'));
+}
+
+/* ---------------- avisos com a app aberta ---------------- */
+function momentoAviso(t){if(t.tipo!=='pend'||t.feito||!t.data||t.aviso===''||t.aviso==null)return null;
+  const base=new Date(t.data+'T'+(t.hora||'09:00'));const mins=t.hora?(+t.aviso||0):((+t.aviso||0)>=1440?1440:0);return new Date(base.getTime()-mins*60000);}
+function avisosDevidos(){const n=Date.now();return tarefas('pend').filter(t=>{const m=momentoAviso(t);return m&&m.getTime()<=n&&n-m.getTime()<7*864e5&&t.avisado!==m.toISOString();});}
+function avisosPendentesHtml(){const l=avisosDevidos();if(!l.length)return '';
+  return `<div class="alertbar">🔔 <b>${L('Lembretes','Recordatorios','Reminders')}:</b> ${l.slice(0,3).map(t=>esc(t.titulo)+' <small>('+quando(t)+')</small>').join(' · ')} <button class="lnk" id="avOk" style="font-size:13px;padding:0 0 0 6px">${L('Visto','Visto','Got it')}</button></div>`;}
+document.addEventListener('click',e=>{if(e.target&&e.target.id==='avOk'){avisosDevidos().forEach(t=>{t.avisado=momentoAviso(t).toISOString();});save();render();}});
+let SWREG=null;
+async function swRegistar(){if(!('serviceWorker' in navigator))return null;try{SWREG=await navigator.serviceWorker.register('sw.js');}catch(e){SWREG=null;}return SWREG;}
+async function ativarAvisos(){
+  if(!('Notification' in window)){toast(L('Este navegador não permite avisos. Use o calendário do iPhone.','Este navegador no permite avisos. Usa el calendario del iPhone.','This browser does not allow notifications. Use the iPhone calendar.'));return;}
+  await swRegistar();const p=await Notification.requestPermission();S.ui.avisos=p==='granted';save();
+  toast(p==='granted'?L('Avisos ativados','Avisos activados','Notifications on'):L('Avisos não autorizados','Avisos no autorizados','Notifications not allowed'));
+}
+async function notificar(t){const txt=quando(t)+(t.nota?' · '+t.nota:'');
+  try{if(S.ui.avisos&&'Notification' in window&&Notification.permission==='granted'){const r=SWREG||await navigator.serviceWorker.getRegistration();
+    if(r&&r.showNotification){await r.showNotification('🔔 '+t.titulo,{body:txt,tag:t.id,icon:'icon-192.png'});return;}
+    new Notification('🔔 '+t.titulo,{body:txt});return;}}catch(e){}
+  toast('🔔 '+t.titulo);}
+let avisoMostrado={};
+function verAvisos(){const n=Date.now();tarefas('pend').forEach(t=>{const m=momentoAviso(t);if(!m)return;const k=t.id+m.toISOString();
+  if(m.getTime()<=n&&n-m.getTime()<10*60000&&!avisoMostrado[k]&&t.avisado!==m.toISOString()){avisoMostrado[k]=1;notificar(t);}});}
+setInterval(verAvisos,30000);setTimeout(verAvisos,3000);
+if(S.ui&&S.ui.avisos)swRegistar();
+document.addEventListener('visibilitychange',()=>{if(document.visibilityState==='visible'){verAvisos();if(view==='home'||view==='agenda')render();}});

@@ -409,7 +409,7 @@ function openMercados(tab){
   if($('#mQ'))$('#mQ').oninput=()=>{MQ=$('#mQ').value;const pos=$('#mQ').selectionStart;openMercados('comparar');const n=$('#mQ');n.focus();n.setSelectionRange(pos,pos);};
   document.querySelectorAll('[data-addl]').forEach(b=>b.onclick=()=>escolherListaPara(b.dataset.addl));
   if($('#lPlano'))$('#lPlano').onclick=listaDoPlano;
-  if($('#lNova'))$('#lNova').onclick=()=>{const l={id:'L'+Date.now().toString(36),nome:'Compras '+new Date().toLocaleDateString('pt-PT'),itens:[],criado:new Date().toISOString()};S.listas.push(l);save();abrirLista(l.id);};
+  if($('#lNova'))$('#lNova').onclick=()=>{const l={id:'L'+Date.now().toString(36),nome:'Compras '+new Date().toLocaleDateString(locale()),itens:[],criado:new Date().toISOString()};S.listas.push(l);save();abrirLista(l.id);};
   document.querySelectorAll('[data-l]').forEach(e=>e.onclick=()=>abrirLista(e.dataset.l));
 }
 /* preço por unidade normalizado: kg se foi pesado; se o texto traz o peso/volume da embalagem («5KG», «500 G», «1,5 L») → €/kg ou €/L; senão €/un */
@@ -432,7 +432,7 @@ function precosPorProduto(){
   return P;
 }
 function escolherListaPara(prod){
-  if(!S.listas.length){const l={id:'L'+Date.now().toString(36),nome:'Compras '+new Date().toLocaleDateString('pt-PT'),itens:[],criado:new Date().toISOString()};S.listas.push(l);}
+  if(!S.listas.length){const l={id:'L'+Date.now().toString(36),nome:'Compras '+new Date().toLocaleDateString(locale()),itens:[],criado:new Date().toISOString()};S.listas.push(l);}
   const l=[...S.listas].sort((a,b)=>(b.criado||'').localeCompare(a.criado||''))[0];
   if(!l.itens.some(i=>i.prod===prod))l.itens.push({id:'i'+Date.now().toString(36),prod,qtd:1,feito:false});
   save();toast(`«${prod}» adicionado a ${l.nome}`);
@@ -488,7 +488,7 @@ function listaDoPlano(){
   document.querySelectorAll('[data-lp]').forEach(b=>b.onclick=()=>{const k=b.dataset.lp;const ix='ABCD'.indexOf(k);
     const itens=REF_LISTA.map(r=>{const q=ix>=0?r.sem[ix]:(r.sem.reduce((a,b)=>a+b,0)/4*4.33+r.extra);return{prod:r.prod,q:Math.round(q*100)/100};}).filter(x=>x.q>0)
       .map((x,j)=>({id:'i'+Date.now().toString(36)+j,prod:x.prod,qtd:x.q,feito:false}));
-    const l={id:'L'+Date.now().toString(36),nome:'Plano · '+(ix>=0?'Semana '+k:'Mês')+' · '+new Date().toLocaleDateString('pt-PT'),itens,criado:new Date().toISOString()};
+    const l={id:'L'+Date.now().toString(36),nome:'Plano · '+(ix>=0?'Semana '+k:'Mês')+' · '+new Date().toLocaleDateString(locale()),itens,criado:new Date().toISOString()};
     S.listas.push(l);save();LVIEW='merc';abrirLista(l.id);});
 }
 /* linhas de artigos (tickets) para o CSV — o Excel usa-as para atualizar a aba LISTA DE COMPRAS */

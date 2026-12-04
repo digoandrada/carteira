@@ -1,6 +1,6 @@
-# Carteira da família
+# Mi Casa
 
-App web para registar gastos no iPhone e exportar para o Excel PLANO_FINANCEIRO.
+App web da família: finanças (exporta para o Excel PLANO_FINANCEIRO), calendário e tarefas.
 
 - Publicação: GitHub Pages → branch `main`, pasta `/ (root)`.
 - Este repositório só tem o código. Os dados ficam em cada telemóvel e no Firebase (Firestore), acessível apenas aos e-mails autorizados nas regras.
