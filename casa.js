@@ -37,6 +37,8 @@ function L(pt,es,en){const g=LANG();return g==='es'?(es??pt):g==='en'?(en??pt):p
 .cal .dots{display:flex;gap:2px;height:6px}.cal .dots i{width:6px;height:6px;border-radius:50%;background:var(--pri2)}
 .cal .dots i.sh{background:#7E57C2}.cal .dots i.ok{background:#9AA0A6}
 .prog{height:8px;background:var(--line);border-radius:4px;overflow:hidden;margin:6px 0 2px}.prog i{display:block;height:100%;background:var(--grn)}
+.rnav{display:flex;align-items:center;gap:8px;margin:0 0 10px}.rnav button{border:0;background:var(--card);border-radius:50%;width:38px;height:38px;color:var(--pri2);font-size:20px;flex:none}
+.rnav .rd{flex:1;text-align:center;display:flex;flex-direction:column}.rnav .rd small{color:var(--sub);font-size:13px}
 .daysel{display:flex;gap:4px;flex-wrap:wrap;margin:6px 0}
 .daysel button{border:1px solid var(--line);background:var(--card);color:var(--txt);border-radius:16px;padding:6px 10px;font-size:13px}
 .daysel button.on{background:var(--pri2);color:#fff;border-color:var(--pri2)}
@@ -105,17 +107,19 @@ function vHome(){
 }
 
 /* ---------------- calendário e tarefas ---------------- */
-let AG={aba:'hoje',dia:null};
+let AG={aba:'hoje',dia:null,rot:null};
 function vAgenda(){
   tInit();const hojeIso=today();if(!AG.dia||ym(AG.dia)!==cur)AG.dia=(ym(hojeIso)===cur)?hojeIso:cur+'-01';
   const abas=[['hoje','☑️',L('Rotina','Rutina','Routine')],['pend','📌',L('Pendências','Pendientes','To-dos')],['cal','🗓️',L('Calendário','Calendario','Calendar')]];
   let body='';
-  if(AG.aba==='hoje')body=htmlRotina(hojeIso);
+  if(AG.aba==='hoje')body=htmlRotina(AG.rot||hojeIso);
   else if(AG.aba==='pend')body=htmlPend();
   else body=htmlCal();
   $('#view').innerHTML=`${typeof avisosPendentesHtml==='function'?avisosPendentesHtml():''}
   <div class="seg" id="agT">${abas.map(a=>`<button data-a="${a[0]}" class="${AG.aba===a[0]?'on':''}">${a[1]} ${a[2]}</button>`).join('')}</div>${body}`;
   $('#agT').onclick=e=>{const b=e.target.closest('button');if(!b)return;AG.aba=b.dataset.a;vAgenda();};
+  if($('#rA')){const base=AG.rot||hojeIso;$('#rA').onclick=()=>{AG.rot=addDiasR(base,-1);vAgenda();};$('#rS').onclick=()=>{AG.rot=addDiasR(base,1);vAgenda();};}
+  if($('#rH'))$('#rH').onclick=()=>{AG.rot=null;vAgenda();};
   bindTarefas();
 }
 function itemTarefa(t,iso){
@@ -131,15 +135,20 @@ function itemTarefa(t,iso){
     <button class="ed" data-te="${t.id}" aria-label="${L('Editar','Editar','Edit')}">✎</button></div>`;
 }
 function htmlRotina(iso){
+  const hoje=today();const fut=iso>hoje;
   const l=tarefas('rot').filter(t=>rotinaHoje(t,iso)).sort((a,b)=>(a.hora||'99').localeCompare(b.hora||'99')||a.titulo.localeCompare(b.titulo));
-  const ok=l.filter(t=>rotFeita(t,iso)).length;const outras=tarefas('rot').filter(t=>!rotinaHoje(t,iso));
+  const ok=l.filter(t=>rotFeita(t,iso)).length;
   const d=new Date(iso+'T12:00').toLocaleDateString(locale(),{weekday:'long',day:'numeric',month:'long'});
-  return `<div class="card"><b>${L('Rotina de hoje','Rutina de hoy','Today\'s routine')}</b> · <span style="color:var(--sub)">${esc(d)}</span>
-    <div class="prog"><i style="width:${l.length?Math.round(ok/l.length*100):0}%"></i></div><small style="color:var(--sub)">${ok}/${l.length} ${L('feitas','hechas','done')}</small></div>
-    ${l.length?`<div class="list">${l.map(t=>itemTarefa(t,iso)).join('')}</div>`:`<div class="empty">${L('Sem tarefas de rotina para hoje.','No hay tareas de rutina para hoy.','No routine tasks for today.')}<br>${L('Toque em <b>+</b> e escolha «Rotina diária».','Pulsa <b>+</b> y elige «Rutina diaria».','Tap <b>+</b> and choose «Daily routine».')}</div>`}
-    ${outras.length?`<div class="day"><span>${L('Outros dias','Otros días','Other days')}</span></div><div class="list">${outras.map(t=>itemTarefa(t,iso).replace('<input type="checkbox"','<input type="checkbox" disabled')).join('')}</div>`:''}
-    <p class="hint">${L('A lista recomeça todos os dias. As rotinas compartilhadas podem ser marcadas por qualquer um dos dois.','La lista se reinicia cada día. Las rutinas compartidas las puede marcar cualquiera de los dos.','The list restarts every day. Shared routines can be ticked by either of you.')}</p>`;
+  const tit=iso===hoje?L('Rotina de hoje','Rutina de hoy','Today\'s routine'):iso===addDiasR(hoje,-1)?L('Rotina de ontem','Rutina de ayer','Yesterday\'s routine'):iso===addDiasR(hoje,1)?L('Rotina de amanhã','Rutina de mañana','Tomorrow\'s routine'):L('Rotina','Rutina','Routine');
+  return `<div class="rnav"><button id="rA" aria-label="${L('Dia anterior','Día anterior','Previous day')}">‹</button>
+    <div class="rd"><b>${tit}</b><small>${esc(d.charAt(0).toUpperCase()+d.slice(1))}</small></div>
+    <button id="rS" aria-label="${L('Dia seguinte','Día siguiente','Next day')}">›</button></div>
+    ${iso!==hoje?`<button class="btn sec" id="rH" style="margin:0 0 10px;padding:8px">↩︎ ${L('Voltar a hoje','Volver a hoy','Back to today')}</button>`:''}
+    <div class="card"><div class="prog"><i style="width:${l.length?Math.round(ok/l.length*100):0}%"></i></div><small style="color:var(--sub)">${ok}/${l.length} ${L('feitas','hechas','done')}${fut?' · '+L('dia futuro: só consulta','día futuro: solo consulta','future day: view only'):''}</small></div>
+    ${l.length?`<div class="list">${l.map(t=>{const h=itemTarefa(t,iso);return fut?h.replace('<input type="checkbox"','<input type="checkbox" disabled'):h;}).join('')}</div>`:`<div class="empty">${L('Sem tarefas de rotina neste dia.','No hay tareas de rutina este día.','No routine tasks on this day.')}<br>${L('Toque em <b>+</b> e escolha «Rotina diária».','Pulsa <b>+</b> y elige «Rutina diaria».','Tap <b>+</b> and choose «Daily routine».')}</div>`}
+    <p class="hint">${L('Só aparecem as rotinas do dia escolhido. Use ‹ › para ver outros dias; pode marcar hoje e dias anteriores. As rotinas compartilhadas podem ser marcadas por qualquer um dos dois.','Solo aparecen las rutinas del día elegido. Usa ‹ › para ver otros días; se puede marcar hoy y días anteriores. Las rutinas compartidas las puede marcar cualquiera de los dos.','Only the chosen day\'s routines are shown. Use ‹ › for other days; you can tick today and earlier days. Shared routines can be ticked by either of you.')}</p>`;
 }
+const addDiasR=(iso,n)=>{const d=new Date(iso+'T12:00');d.setDate(d.getDate()+n);return isoDate(d);};
 function htmlPend(){
   const all=tarefas('pend');const abertas=all.filter(t=>!t.feito).sort((a,b)=>((a.data||'9999')+(a.hora||'99')).localeCompare((b.data||'9999')+(b.hora||'99')));
   const feitas=all.filter(t=>t.feito).sort((a,b)=>(b.feitoEm||'').localeCompare(a.feitoEm||'')).slice(0,30);
@@ -176,7 +185,7 @@ function bindTarefas(){
     S.tarefas=S.tarefas.filter(t=>!(t.tipo==='pend'&&t.feito&&souDono(t)));save();closeSheet();render();});
   if($('#tIcsAll'))$('#tIcsAll').onclick=()=>{const l=tarefas('pend').filter(t=>!t.feito&&t.data&&t.data>=today());if(!l.length){toast(L('Sem pendências com data futura','Sin pendientes con fecha futura','No upcoming dated to-dos'));return;}abrirIcs(l,'mi-casa-tarefas.ics');};
 }
-function novaTarefa(){editTarefa(null,{tipo:AG.aba==='hoje'?'rot':'pend',data:AG.aba==='cal'?AG.dia:''});}
+function novaTarefa(){editTarefa(null,{tipo:AG.aba==='hoje'?'rot':'pend',data:AG.aba==='cal'?AG.dia:'',desde:AG.aba==='hoje'&&AG.rot&&AG.rot>today()?AG.rot:undefined});}
 function editTarefa(t,preset){
   tInit();const novo=!t;const meu=novo||souDono(t);
   const E={...(t||{tipo:'pend',titulo:'',nota:'',data:'',hora:'',aviso:'15',partilhada:false,dias:[]}),...(preset||{})};

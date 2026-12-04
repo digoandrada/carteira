@@ -29,12 +29,12 @@
 .hz-pz{display:flex;gap:6px;align-items:center;flex-wrap:wrap}
 .hz-pz input{flex:1;min-width:90px}
 .hz-tag{display:inline-block;font-size:11px;padding:1px 7px;border-radius:9px;background:var(--hzl);color:var(--txt);margin-left:4px}
+.hz-in{background:var(--bg)!important;border:1px solid var(--line)!important}
 .tile .tv{font-weight:800;font-size:20px;margin-top:auto;color:var(--tc)}
 `;document.head.appendChild(st);})();
 
 /* ---------------- dados ---------------- */
 const HZ_COR={m:'#2962FF',f:'#FF4081'};
-const HZ_CLARO={'#2962FF':'#E3EBFF','#FF4081':'#FFE3EC'};
 function hzSeed(id,nome,gen,lista){
   const g1=id+'_g1';
   const t=lista.map((x,i)=>({id:id+'_t'+(i+1),g:g1,titulo:x,ativo:true}));
@@ -102,7 +102,7 @@ function vHucha(){
   const atual=semAtual();const ini=HV.ini||atual;const aberta=ini===atual;
   const s=aberta?hzSem(h,ini,false):hzSem(h,ini);
   const ts=hzTarefas(h,s);const c=hzCalc(h,s);const p=(s&&s.premio)||h.premioDef||{tipo:'eur',valor:0};
-  const hoje=today();const cl=HZ_CLARO[h.cor]||'#EEE';
+  const hoje=today();const cl=h.cor+'2E';
   $('#ttl').textContent=L('Cofrinho','Hucha','Piggy bank')+' '+h.nome;
   const semanas=S.huchasem.filter(x=>x.h===h.id&&x.fechada).map(x=>x.ini).sort();
   const idx=semanas.indexOf(ini);const ant=aberta?semanas[semanas.length-1]:semanas[idx-1];const seg=aberta?null:(semanas[idx+1]||atual);
@@ -119,7 +119,7 @@ function vHucha(){
   const premioCard=aberta?`
     <div class="card"><b>🏆 ${L('Prêmio desta semana','Premio de esta semana','This week\'s prize')}</b>
       <div class="seg" id="hzTp" style="margin:8px 0"><button data-p="eur" class="${p.tipo==='eur'?'on':''}">💶 ${L('Dinheiro','Dinero','Money')}</button><button data-p="txt" class="${p.tipo!=='eur'?'on':''}">🎁 ${L('Outro prêmio','Otro premio','Other prize')}</button></div>
-      <div class="hz-pz">${p.tipo==='eur'?`<input class="search" id="hzV" inputmode="decimal" style="margin:0" value="${String(+p.valor||0).replace('.',',')}"> <span>€</span>`:`<input class="search" id="hzX" style="margin:0" value="${esc(p.texto||'')}" placeholder="${L('ex.: ir ao cinema','ej.: ir al cine','e.g. cinema trip')}">`}</div>
+      <div class="hz-pz">${p.tipo==='eur'?`<input class="search hz-in" id="hzV" inputmode="decimal" style="margin:0" value="${String(+p.valor||0).replace('.',',')}"> <span>€</span>`:`<input class="search hz-in" id="hzX" style="margin:0" value="${esc(p.texto||'')}" placeholder="${L('ex.: ir ao cinema','ej.: ir al cine','e.g. cinema trip')}">`}</div>
       <div class="hz-bar"><i style="width:${pct}%"></i></div>
       <div>${L('Feito','Hecho','Done')} <b>${c.feitas}</b> ${L('de','de','of')} ${c.total} (${pct} %)${p.tipo==='eur'?` → ${L('ganha','gana','earns')} <b>${fmt(c.ganho)}</b> ${L('de','de','of')} ${fmt(+p.valor||0)}`:''}</div>
       <small style="color:var(--sub)">${L('A semana fecha sozinha no domingo à noite; depois já não se pode mudar.','La semana se cierra sola el domingo por la noche; después ya no se puede cambiar.','The week closes by itself on Sunday night; after that it cannot be changed.')}</small></div>`
@@ -182,13 +182,13 @@ function hzConfig(h){const E=JSON.parse(JSON.stringify(h));
       <label class="f"><small>${L('Cor','Color','Colour')}</small><input type="color" id="hcK" value="${E.cor}" style="height:42px;padding:2px"></label></div>
     <div class="card"><b>🏆 ${L('Prêmio por defeito de cada semana nova','Premio por defecto de cada semana nueva','Default prize for each new week')}</b>
       <div class="seg" id="hcTp" style="margin:8px 0"><button data-p="eur" class="${pd.tipo==='eur'?'on':''}">💶 ${L('Dinheiro','Dinero','Money')}</button><button data-p="txt" class="${pd.tipo!=='eur'?'on':''}">🎁 ${L('Outro','Otro','Other')}</button></div>
-      ${pd.tipo==='eur'?`<input class="search" id="hcV" inputmode="decimal" style="margin:0" value="${String(+pd.valor||0).replace('.',',')}" placeholder="€">`:`<input class="search" id="hcX" style="margin:0" value="${esc(pd.texto||'')}" placeholder="${L('vazio = escrever em cada semana','vacío = escribirlo en cada semana','empty = write it each week')}">`}
+      ${pd.tipo==='eur'?`<input class="search hz-in" id="hcV" inputmode="decimal" style="margin:0" value="${String(+pd.valor||0).replace('.',',')}" placeholder="€">`:`<input class="search hz-in" id="hcX" style="margin:0" value="${esc(pd.texto||'')}" placeholder="${L('vazio = escrever em cada semana','vacío = escribirlo en cada semana','empty = write it each week')}">`}
       <small style="color:var(--sub)">${L('O prêmio da semana em curso muda-se na própria hucha.','El premio de la semana en curso se cambia en la propia hucha.','This week\'s prize is changed on the piggy bank screen.')}</small></div>
     ${(E.grupos||[]).map(g=>`<div class="card" style="padding:10px 12px">
-      <div style="display:flex;gap:6px;align-items:center"><input class="search" style="margin:0;font-weight:700" data-gn="${g.id}" value="${esc(g.nome)}">
+      <div style="display:flex;gap:6px;align-items:center"><input class="search hz-in" style="margin:0;font-weight:700" data-gn="${g.id}" value="${esc(g.nome)}">
         <label style="display:flex;align-items:center;gap:4px;font-size:12px;white-space:nowrap"><input type="checkbox" data-ga="${g.id}" ${g.ativo!==false?'checked':''}>${L('ativo','activo','active')}</label></div>
       ${(E.tarefas||[]).filter(t=>t.g===g.id).map(t=>`<div style="display:flex;gap:6px;align-items:center;margin-top:6px">
-        <input class="search" style="margin:0" data-tn="${t.id}" value="${esc(t.titulo)}">
+        <input class="search hz-in" style="margin:0" data-tn="${t.id}" value="${esc(t.titulo)}">
         <label style="display:flex;align-items:center;gap:3px;font-size:12px"><input type="checkbox" data-ta="${t.id}" ${t.ativo!==false?'checked':''}></label>
         <button class="lnk" data-tu="${t.id}" title="↑">↑</button><button class="lnk" data-tx="${t.id}" style="color:var(--red)">✕</button></div>`).join('')}
       <div style="display:flex;gap:10px;margin-top:8px"><button class="lnk" data-tadd="${g.id}">＋ ${L('Tarefa','Tarea','Task')}</button>${(E.tarefas||[]).some(t=>t.g===g.id)?'':`<button class="lnk" data-gx="${g.id}" style="color:var(--red)">${L('Eliminar grupo','Eliminar grupo','Delete group')}</button>`}</div></div>`).join('')}
