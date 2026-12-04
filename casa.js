@@ -254,9 +254,15 @@ document.addEventListener('click',e=>{if(e.target&&e.target.id==='avOk'){avisosD
 let SWREG=null;
 async function swRegistar(){if(!('serviceWorker' in navigator))return null;try{SWREG=await navigator.serviceWorker.register('sw.js');}catch(e){SWREG=null;}return SWREG;}
 async function ativarAvisos(){
-  if(!('Notification' in window)){toast(L('Este navegador não permite avisos. Use o calendário do iPhone.','Este navegador no permite avisos. Usa el calendario del iPhone.','This browser does not allow notifications. Use the iPhone calendar.'));return;}
-  await swRegistar();const p=await Notification.requestPermission();S.ui.avisos=p==='granted';save();
-  toast(p==='granted'?L('Avisos ativados','Avisos activados','Notifications on'):L('Avisos não autorizados','Avisos no autorizados','Notifications not allowed'));
+  const standalone=window.navigator.standalone===true||matchMedia('(display-mode: standalone)').matches;
+  if(!('Notification' in window)){
+    toast(standalone?L('Este iPhone não permite avisos (precisa de iOS 16.4 ou superior). Use o calendário do iPhone.','Este iPhone no permite avisos (necesita iOS 16.4 o superior). Usa el calendario del iPhone.','This iPhone does not allow notifications (needs iOS 16.4 or later). Use the iPhone calendar.')
+      :L('Abra a app pelo ícone Mi Casa da tela de início (não pelo Safari) e volte a tocar em Ativar.','Abre la app desde el icono Mi Casa de la pantalla de inicio (no desde Safari) y vuelve a pulsar Activar.','Open the app from the Mi Casa Home Screen icon (not Safari) and tap Turn on again.'));return;}
+  // o pedido de permissão tem de ser o primeiro passo do toque (regra do iPhone)
+  const p=await Notification.requestPermission();
+  await swRegistar();S.ui.avisos=p==='granted';save();
+  toast(p==='granted'?L('Avisos ativados','Avisos activados','Notifications on'):L('Avisos não autorizados: Ajustes do iPhone → Notificações → Mi Casa','Avisos no autorizados: Ajustes del iPhone → Notificaciones → Mi Casa','Notifications not allowed: iPhone Settings → Notifications → Mi Casa'));
+  if(p==='granted')setTimeout(()=>notificar({id:'teste',titulo:L('Avisos ativados','Avisos activados','Notifications on'),data:today(),hora:'',nota:'Mi Casa'}),800);
 }
 async function notificar(t){const txt=quando(t)+(t.nota?' · '+t.nota:'');
   try{if(S.ui.avisos&&'Notification' in window&&Notification.permission==='granted'){const r=SWREG||await navigator.serviceWorker.getRegistration();
