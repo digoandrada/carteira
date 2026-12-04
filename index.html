@@ -53,10 +53,10 @@ main{padding:4px 12px 12px}
 .item .val{font-weight:600;text-align:right;white-space:nowrap}
 .tag{display:inline-block;font-size:10.5px;padding:1px 6px;border-radius:8px;background:#FCE4D6;color:#8a3b00;margin-left:4px;vertical-align:middle}
 .tag.q{background:#DDEBF7;color:#1F4E78}.tag.p{background:#E2EFDA;color:#375623}.tag.x{background:#eee;color:#555}
-nav.tabs{position:fixed;left:0;right:0;bottom:0;z-index:9;background:var(--card);border-top:1px solid var(--line);display:flex;padding:6px 0 calc(6px + env(safe-area-inset-bottom))}
-nav.tabs button{flex:1;border:0;background:none;color:var(--sub);font-size:11px;display:flex;flex-direction:column;align-items:center;gap:2px}
+nav.tabs{position:fixed;left:0;right:0;bottom:0;z-index:9;background:#0B2E59;display:flex;padding:0 0 env(safe-area-inset-bottom)}
+nav.tabs button{flex:1;border:0;border-top:4px solid transparent;background:none;color:rgba(255,255,255,.75);font-size:13px;display:flex;flex-direction:column;align-items:center;gap:3px;padding:8px 0 10px}
 nav.tabs button span{font-size:21px;line-height:1}
-nav.tabs button.on{color:var(--pri2);font-weight:600}
+nav.tabs button.on{color:#fff;font-weight:600;background:#163F73;border-top-color:#00C853}
 .fab{position:fixed;right:18px;bottom:calc(78px + env(safe-area-inset-bottom));z-index:10;width:60px;height:60px;border-radius:50%;border:0;background:var(--pri2);color:#fff;font-size:34px;box-shadow:0 4px 14px rgba(0,0,0,.25)}
 .sheet{position:fixed;inset:0;z-index:20;background:rgba(0,0,0,.35);display:none;align-items:flex-end}
 .sheet.on{display:flex}
@@ -138,9 +138,6 @@ table.mini td:last-child{text-align:right}
 <button class="fab" id="fab" aria-label="Novo movimento">+</button>
 <nav class="tabs" id="tabs">
   <button data-v="home" class="on"><span>🏠</span>Início</button>
-  <button data-v="cart"><span>💳</span>Carteira</button>
-  <button data-v="regs"><span>📋</span>Registos</button>
-  <button data-v="agenda"><span>📅</span>Agenda</button>
   <button data-v="more"><span>☰</span>Mais</button>
 </nav>
 <div class="sheet" id="sheet"><div class="pane" id="pane"></div></div>
@@ -259,7 +256,7 @@ function openSheet(html){$('#pane').innerHTML=html;$('#sheet').classList.add('on
 
 const VIEWS={home:'Mi Casa',cart:'Carteira',regs:'Registos',stats:'Estatísticas',budget:'Orçamento',agenda:'Agenda',more:'Mais'};
 function render(){
-  const tab=(view==='stats'||view==='budget')?'home':view;
+  const tab=view==='more'?'more':'home';
   document.querySelectorAll('#tabs button').forEach(b=>b.classList.toggle('on',b.dataset.v===tab));
   $('#mLbl').textContent=mLabel(cur);
   $('#mnav').style.visibility=(view==='more'||view==='home')?'hidden':'visible';
@@ -321,7 +318,7 @@ function vRegs(){
   let h=`<div class="card" style="padding:10px 12px"><div class="kpis"><div><small>Receitas do mês</small><b class="pos">${fmt(t.rec)}</b></div><div><small>Gastos</small><b class="neg">${fmt(t.desp)}</b></div><div><small>Movimentos</small><b>${monthRecs(cur).length}</b></div></div></div>
   ${filtroConta?`<button class="chipf" id="fc">Conta: ${esc(filtroConta)} ✕</button>`:''}
   <input class="search" id="q" placeholder="🔍 Procurar no mês" value="${esc(filtro)}">`;
-  if(!list.length)h+=`<div class="empty">Sem movimentos em ${mLong(cur)}.<br>Toque em <b>+</b> para registar.</div>`;
+  if(!list.length)h+=`<div class="empty">${L('Sem movimentos em ','Sin movimientos en ','No transactions in ')}${mLong(cur)}.<br>${L('Toque em <b>+</b> para registrar.','Pulsa <b>+</b> para registrar.','Tap <b>+</b> to add one.')}</div>`;
   let day='';let buf='';
   const flush=()=>{if(buf){h+=`<div class="list">${buf}</div>`;buf='';}};
   for(const r of list){
@@ -550,7 +547,7 @@ function vMore(){
     ['❓','Ajuda e manual','Guia interativo, tour, manual e downloads','help'],
     ['📊','Estatísticas','Gastos por categoria e evolução','stats'],
     ['🎯','Orçamento','Metas por categoria','budget'],
-    ['🔔','Avisos das tarefas',(S.ui&&S.ui.avisos)?'Ativados':'Desativados','avi'],
+    ['🔔','Avisos das tarefas',(typeof avisosOk==='function'?avisosOk():(S.ui&&S.ui.avisos))?'Ativados':'Desativados','avi'],
     ['📤','Exportar para o Excel',pc?`${pc} pendente(s)`:'Tudo exportado','exp'],
     ['🛒','Mercados e listas de compras','Tickets, comparativa de preços e listas','merc'],
     ['🔁','Recorrentes e débitos fixos','Lançar as cuotas e assinaturas do mês','rec'],
@@ -752,7 +749,7 @@ function openSettings(){
   <div class="f"><small>Aparência</small><div class="seg" id="sT" style="margin:6px 0 2px">${[['light','☀️ Claro'],['dark','🌙 Escuro'],['auto','⚙️ Automático']].map(([k,l])=>`<button type="button" data-t="${k}" class="${((S.ui&&S.ui.theme)||'auto')===k?'on':''}">${l}</button>`).join('')}</div><p class="hint" style="margin:4px 0 0">Automático segue o modo claro/escuro do iPhone.</p></div>
   <button class="btn" id="sS">Guardar</button>
   <button class="btn del" id="sX">Apagar todos os dados</button>
-  <p class="hint">Mi Casa · Versão 3.0 · Leitura de tickets: Tesseract.js (Apache-2.0) · Ícones: Tabler Icons (licença MIT) · ${S.recs.length} movimentos guardados</p>`);
+  <p class="hint">Mi Casa · Versão 3.1 · Leitura de tickets: Tesseract.js (Apache-2.0) · Ícones: Tabler Icons (licença MIT) · ${S.recs.length} movimentos guardados</p>`);
   $('#sC').onclick=closeSheet;
   $('#sL').onclick=ev=>{const b=ev.target.closest('button');if(!b)return;S.ui=S.ui||{};S.ui.lang=b.dataset.l;save();document.documentElement.lang=locale();closeSheet();render();setTimeout(openSettings,50);};
   $('#sT').onclick=ev=>{const b=ev.target.closest('button');if(!b)return;S.ui=S.ui||{};S.ui.theme=b.dataset.t;save();applyTheme();document.querySelectorAll('#sT button').forEach(x=>x.classList.toggle('on',x===b));};
@@ -760,13 +757,14 @@ function openSettings(){
   $('#sX').onclick=()=>confirmBox('Apagar TODOS os dados deste telemóvel? (exportem/guardem cópia antes)',()=>{S=seed();save();closeSheet();render();});
 }
 function openAvisos(){
-  const ok=(S.ui&&S.ui.avisos)&&('Notification' in window)&&Notification.permission==='granted';
+  const ok=typeof avisosOk==='function'?avisosOk():false;
   openSheet(`<div class="top"><button class="lnk" id="avC">Fechar</button><h2>Avisos das tarefas</h2><span style="width:60px"></span></div>
   <div class="card"><b>Estado:</b> ${ok?'ativados neste telemóvel':'desativados'}</div>
   <p class="hint">Com a app aberta (ou em segundo plano há pouco tempo), a app avisa à hora do lembrete. Para receber o aviso com a app fechada, use em cada tarefa «Adicionar ao calendário do iPhone»: o Calendário do iPhone avisa à hora marcada.</p>
   <button class="btn" id="avA">Ativar avisos</button>
+  ${ok?'<button class="btn sec" id="avT" style="margin-top:8px">Enviar aviso de teste</button>':''}
   <p class="hint">No iPhone, os avisos só funcionam com a app adicionada ao ecrã principal (iOS 16.4 ou superior).</p>`);
-  $('#avC').onclick=closeSheet;$('#avA').onclick=async()=>{await ativarAvisos();openAvisos();};
+  $('#avC').onclick=closeSheet;$('#avA').onclick=async()=>{await ativarAvisos();openAvisos();};if($('#avT'))$('#avT').onclick=()=>avisoTeste();
 }
 function askName(){
   openSheet(`<div class="top"><span></span><h2>Bem-vindo(a)</h2><span></span></div><p style="text-align:center">Quem vai usar este telemóvel?</p>

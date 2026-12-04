@@ -9,13 +9,14 @@ function L(pt,es,en){const g=LANG();return g==='es'?(es??pt):g==='en'?(en??pt):p
 
 (function css(){const st=document.createElement('style');st.textContent=`
 .hero{padding:6px 4px 12px}.hero h2{margin:0;font-size:26px}.hero p{margin:2px 0 0;color:var(--sub);font-size:14px}
-.tiles{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin:0 0 12px}
-.tile{background:var(--card);border-radius:18px;padding:14px;border:0;text-align:left;color:var(--txt);min-height:112px;display:flex;flex-direction:column;gap:4px;box-shadow:0 1px 2px rgba(0,0,0,.05);position:relative;overflow:hidden;cursor:pointer}
-.tile .ti{font-size:30px;line-height:1}.tile b{font-size:16px}.tile small{color:var(--sub);font-size:12.5px}
-.tile .tv{font-weight:700;font-size:15px;margin-top:auto}
-.tile.wide{grid-column:1/-1;min-height:90px;flex-direction:row;align-items:center;gap:14px}
-.tile.wide .tw{display:flex;flex-direction:column;gap:2px;flex:1;min-width:0}
-.tile::after{content:'';position:absolute;right:-18px;bottom:-18px;width:70px;height:70px;border-radius:50%;background:var(--tc,#5B9BD5);opacity:.13}
+.tiles{display:grid;grid-template-columns:1fr 1fr;gap:12px;margin:0 0 12px}
+.tile{background:var(--card);border-radius:16px;padding:16px 16px 18px;border:1px solid var(--line);border-top:9px solid var(--tc,#1E88E5);text-align:left;color:var(--txt);min-height:150px;display:flex;flex-direction:column;gap:6px;box-shadow:0 2px 6px rgba(0,0,0,.06);cursor:pointer}
+.tile:active{transform:scale(.98)}
+.tile .ti{font-size:34px;line-height:1;margin-bottom:6px}
+.tile b{font-size:19px;color:var(--tt,#0B2E59);line-height:1.15}
+.tile small{color:var(--sub);font-size:14px;line-height:1.3}
+:root[data-theme="dark"] .tile b{--tt:var(--txt)}
+@media (prefers-color-scheme:dark){:root[data-theme="auto"] .tile b{--tt:var(--txt)}}
 .tk{display:flex;align-items:flex-start;gap:10px;padding:10px 12px;border-bottom:1px solid var(--line);background:var(--card)}
 .tk:last-child{border-bottom:0}
 .tk input[type=checkbox]{width:24px;height:24px;flex:none;margin-top:1px;accent-color:var(--grn)}
@@ -78,31 +79,23 @@ function guardarT(t){t.ver=(t.ver||0)+1;t.mod=new Date().toISOString();save();}
 
 /* ---------------- portada ---------------- */
 function vHome(){
-  const t=totals(monthRecs(cur));const hojeIso=today();
-  let tot=0;S.contas.forEach(c=>tot+=accSaldo(c,cur));
-  const pend=tarefas('pend').filter(x=>!x.feito);const hojeP=pend.filter(x=>x.data===hojeIso);
-  const rot=tarefas('rot').filter(x=>rotinaHoje(x,hojeIso));const rotOk=rot.filter(x=>rotFeita(x,hojeIso)).length;
-  const late=pend.filter(atrasada).length;
-  const tm=S.cats.filter(c=>c.tipo==='D').reduce((a,c)=>a+(+c.meta||0),0);
   const h=new Date().getHours();const sau=h<12?L('Bom dia','Buenos días','Good morning'):h<20?L('Boa tarde','Buenas tardes','Good afternoon'):L('Boa noite','Buenas noches','Good evening');
   const dataTxt=new Date().toLocaleDateString(locale(),{weekday:'long',day:'numeric',month:'long'});
-  const tile=(v,ic,cor,tit,sub,val,cls)=>`<button class="tile ${cls||''}" data-go="${v}" style="--tc:${cor}"><div class="ti">${ic}</div>${cls==='wide'?`<div class="tw"><b>${tit}</b><small>${sub}</small><div class="tv">${val}</div></div>`:`<b>${tit}</b><small>${sub}</small><div class="tv">${val}</div>`}</button>`;
-  const proximas=pend.filter(x=>x.data).sort((a,b)=>(a.data+(a.hora||'99')).localeCompare(b.data+(b.hora||'99'))).slice(0,3);
+  // portada sem valores: só os apartados (cores vivas na borda superior)
+  const tile=(v,ic,cor,tit,sub)=>`<button class="tile" data-go="${v}" style="--tc:${cor}"><div class="ti">${ic}</div><b>${tit}</b><small>${sub}</small></button>`;
   $('#view').innerHTML=`<div class="hero"><h2>${sau}${S.quem?', '+esc(S.quem):''}</h2><p>${esc(dataTxt.charAt(0).toUpperCase()+dataTxt.slice(1))}</p></div>
   ${typeof avisosPendentesHtml==='function'?avisosPendentesHtml():''}
   <div class="tiles">
-    ${tile('cart','💳','#ED7D31',L('Carteira','Cartera','Wallet'),L('Contas, cartões e saldo','Cuentas, tarjetas y saldo','Accounts, cards and balance'),fmt(r2(tot)))}
-    ${tile('regs','📋','#5B9BD5',L('Registros','Registro','Records'),L('Movimentos do mês','Movimientos del mes','This month\'s transactions'),monthRecs(cur).length+' · '+fmt(t.desp))}
-    ${tile('stats','📊','#70AD47',L('Estatísticas','Estadística','Statistics'),L('Gastos por categoria','Gastos por categoría','Spending by category'),fmt(t.desp))}
-    ${tile('budget','🎯','#FFC000',L('Orçamento','Presupuesto','Budget'),L('Disponível no mês','Disponible en el mes','Left this month'),fmt(r2(tm-t.desp)))}
-    ${tile('agenda','📅','#7E57C2',L('Calendário e tarefas','Calendario y tareas','Calendar and tasks'),
-      L('Hoje: ','Hoy: ','Today: ')+hojeP.length+' '+L('pendência(s)','pendiente(s)','to-do(s)')+' · '+L('rotina','rutina','routine')+' '+rotOk+'/'+rot.length+(late?' · <span class="neg">'+late+' '+L('atrasada(s)','atrasada(s)','overdue')+'</span>':''),
-      proximas.length?proximas.map(x=>'• '+esc(x.titulo)+' <small>'+quando(x)+'</small>').join('<br>'):L('Sem tarefas com data','Sin tareas con fecha','No dated tasks'),'wide')}
-  </div>
-  <div class="list menu">
-    <div class="item" data-go="help"><div class="ico" style="background:#E2EFDA">❓</div><div class="mid"><div>${L('Ajuda e manual','Ayuda y manual','Help and manual')}</div><small>${L('Guia interativo, manual e downloads','Guía interactiva, manual y descargas','Interactive guide, manual and downloads')}</small></div><div class="val" style="color:var(--sub)">›</div></div>
+    ${tile('cart','💳','#FF6D00',L('Carteira','Cartera','Wallet'),L('Contas, cartões e saldo','Cuentas, tarjetas y saldo','Accounts, cards and balance'))}
+    ${tile('regs','📋','#1E88E5',L('Registros','Registro','Records'),L('Movimentos do mês','Movimientos del mes','This month\'s transactions'))}
+    ${tile('stats','📊','#00C853',L('Estatísticas','Estadística','Statistics'),L('Gastos por categoria e evolução','Gastos por categoría y evolución','Spending by category and trend'))}
+    ${tile('budget','🎯','#FFD600',L('Orçamento','Presupuesto','Budget'),L('Metas por categoria','Metas por categoría','Targets per category'))}
+    ${tile('agenda','📅','#AA00FF',L('Calendário e tarefas','Calendario y tareas','Calendar and tasks'),L('Pendências, rotina e lembretes','Pendientes, rutina y recordatorios','To-dos, routine and reminders'))}
+    ${tile('merc','🛒','#FF1744',L('Mercado','Mercado','Groceries'),L('Tickets, preços e listas de compras','Tickets, precios y listas de la compra','Receipts, prices and shopping lists'))}
   </div>`;
-  document.querySelectorAll('[data-go]').forEach(b=>b.onclick=()=>{const v=b.dataset.go;if(v==='help'){openHelp();return;}view=v;render();window.scrollTo(0,0);});
+  document.querySelectorAll('[data-go]').forEach(b=>b.onclick=()=>{const v=b.dataset.go;
+    if(v==='merc'){if(typeof mercInit==='function')mercInit();openMercados();return;}
+    view=v;render();window.scrollTo(0,0);});
 }
 
 /* ---------------- calendário e tarefas ---------------- */
@@ -253,6 +246,10 @@ function avisosPendentesHtml(){const l=avisosDevidos();if(!l.length)return '';
 document.addEventListener('click',e=>{if(e.target&&e.target.id==='avOk'){avisosDevidos().forEach(t=>{t.avisado=momentoAviso(t).toISOString();});save();render();}});
 let SWREG=null;
 async function swRegistar(){if(!('serviceWorker' in navigator))return null;try{SWREG=await navigator.serviceWorker.register('sw.js');}catch(e){SWREG=null;}return SWREG;}
+// espera que o service worker fique ativo (no iPhone o 1.º registo demora uns segundos)
+async function swPronto(ms=8000){if(!('serviceWorker' in navigator))return null;
+  try{return await Promise.race([navigator.serviceWorker.ready,new Promise(r=>setTimeout(()=>r(null),ms))]);}catch(e){return null;}}
+function avisosOk(){return !!(S.ui&&S.ui.avisos)&&('Notification' in window)&&Notification.permission==='granted';}
 async function ativarAvisos(){
   const standalone=window.navigator.standalone===true||matchMedia('(display-mode: standalone)').matches;
   if(!('Notification' in window)){
@@ -260,15 +257,23 @@ async function ativarAvisos(){
       :L('Abra a app pelo ícone Mi Casa da tela de início (não pelo Safari) e volte a tocar em Ativar.','Abre la app desde el icono Mi Casa de la pantalla de inicio (no desde Safari) y vuelve a pulsar Activar.','Open the app from the Mi Casa Home Screen icon (not Safari) and tap Turn on again.'));return;}
   // o pedido de permissão tem de ser o primeiro passo do toque (regra do iPhone)
   const p=await Notification.requestPermission();
-  await swRegistar();S.ui.avisos=p==='granted';save();
-  toast(p==='granted'?L('Avisos ativados','Avisos activados','Notifications on'):L('Avisos não autorizados: Ajustes do iPhone → Notificações → Mi Casa','Avisos no autorizados: Ajustes del iPhone → Notificaciones → Mi Casa','Notifications not allowed: iPhone Settings → Notifications → Mi Casa'));
-  if(p==='granted')setTimeout(()=>notificar({id:'teste',titulo:L('Avisos ativados','Avisos activados','Notifications on'),data:today(),hora:'',nota:'Mi Casa'}),800);
+  S.ui.avisos=p==='granted';save();if(typeof render==='function')render();
+  if(p!=='granted'){toast(L('Avisos não autorizados: Ajustes do iPhone → Notificações → Mi Casa','Avisos no autorizados: Ajustes del iPhone → Notificaciones → Mi Casa','Notifications not allowed: iPhone Settings → Notifications → Mi Casa'));return;}
+  await swRegistar();
+  toast(L('Avisos ativados','Avisos activados','Notifications on'));
+  setTimeout(avisoTeste,1500);
 }
-async function notificar(t){const txt=quando(t)+(t.nota?' · '+t.nota:'');
-  try{if(S.ui.avisos&&'Notification' in window&&Notification.permission==='granted'){const r=SWREG||await navigator.serviceWorker.getRegistration();
-    if(r&&r.showNotification){await r.showNotification('🔔 '+t.titulo,{body:txt,tag:t.id,icon:'icon-192.png'});return;}
-    new Notification('🔔 '+t.titulo,{body:txt});return;}}catch(e){}
-  toast('🔔 '+t.titulo);}
+async function avisoTeste(){
+  const r=await notificar({id:'teste'+Date.now(),titulo:L('Aviso de teste','Aviso de prueba','Test notification'),data:today(),hora:'',nota:'Mi Casa'},true);
+  if(r!=='ok')toast(L('O aviso de teste não pôde ser mostrado: ','No se pudo mostrar el aviso de prueba: ','Test notification failed: ')+r);
+}
+async function notificar(t,teste){const txt=quando(t)+(t.nota?' · '+t.nota:'');
+  if(!avisosOk()){toast('🔔 '+t.titulo);return 'sem permissão';}
+  try{await swRegistar();const r=await swPronto();
+    if(r&&r.showNotification){await r.showNotification('🔔 '+t.titulo,{body:txt,tag:t.id,icon:'icon-192.png'});return 'ok';}
+    if(!teste)toast('🔔 '+t.titulo);return 'service worker não ficou ativo';
+  }catch(e){if(!teste)toast('🔔 '+t.titulo);return (e&&e.message)||String(e);}
+}
 let avisoMostrado={};
 function verAvisos(){const n=Date.now();tarefas('pend').forEach(t=>{const m=momentoAviso(t);if(!m)return;const k=t.id+m.toISOString();
   if(m.getTime()<=n&&n-m.getTime()<10*60000&&!avisoMostrado[k]&&t.avisado!==m.toISOString()){avisoMostrado[k]=1;notificar(t);}});}
