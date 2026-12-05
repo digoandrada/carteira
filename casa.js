@@ -40,6 +40,7 @@ function L(pt,es,en){const g=LANG();return g==='es'?(es??pt):g==='en'?(en??pt):p
 .prog{height:8px;background:var(--line);border-radius:4px;overflow:hidden;margin:6px 0 2px}.prog i{display:block;height:100%;background:var(--grn)}
 .rnav{display:flex;align-items:center;gap:8px;margin:0 0 10px}.rnav button{border:0;background:var(--card);border-radius:50%;width:38px;height:38px;color:var(--pri2);font-size:20px;flex:none}
 .rnav .rd{flex:1;text-align:center;display:flex;flex-direction:column}.rnav .rd small{color:var(--sub);font-size:13px}
+.tk .tfoto{width:40px;height:40px;object-fit:cover;border-radius:8px;flex:none;cursor:zoom-in}
 .daysel{display:flex;gap:4px;flex-wrap:wrap;margin:6px 0}
 .daysel button{border:1px solid var(--line);background:var(--card);color:var(--txt);border-radius:16px;padding:6px 10px;font-size:13px}
 .daysel button.on{background:var(--pri2);color:#fff;border-color:var(--pri2)}
@@ -70,12 +71,15 @@ const dowIso=iso=>{const d=new Date(iso+'T12:00').getDay();return d===0?7:d;}; /
 function meuId(){return (typeof FB!=='undefined'&&FB&&FB.user&&FB.user.email)||(typeof SY!=='undefined'&&SY.email)||S.quem||'eu';}
 function souDono(t){return t.dono===meuId()||(!!S.quem&&t.donoNome===S.quem&&!String(t.dono).includes('@'))||t.dono===S.quem;}
 function visivel(t){return souDono(t)||t.partilhada;}
-function tarefas(tipo){return (S.tarefas||[]).filter(t=>t.estado!=='excluido'&&visivel(t)&&(!tipo||t.tipo===tipo));}
+function tarefas(tipo){const oc=(S.ui&&S.ui.tOcultas)||[];return (S.tarefas||[]).filter(t=>t.estado!=='excluido'&&visivel(t)&&!oc.includes(t.id)&&(!tipo||t.tipo===tipo));}
 const difDias=(a,b)=>Math.round((new Date(b+'T12:00')-new Date(a+'T12:00'))/864e5);
 function rotinaHoje(t,iso){if(t.tipo!=='rot'||(t.desde&&iso<t.desde))return false;
   if((+t.cada||0)>1)return difDias(t.desde||iso,iso)%(+t.cada)===0;
   return !t.dias||!t.dias.length||t.dias.includes(dowIso(iso));}
 function rotFeita(t,iso){return !!(t.feitos&&t.feitos[iso]);}
+/* ocorrência de rotina passada para outro dia, só desta vez: t.extras=[{id,de,para,feito}] — não mexe na periodicidade */
+const movida=(t,iso)=>(t.extras||[]).some(x=>x.de===iso);
+function extrasDia(iso){const out=[];tarefas('rot').forEach(t=>(t.extras||[]).forEach(x=>{if(x.para===iso)out.push({t,x});}));return out;}
 function quando(t){if(!t.data)return '';const d=new Date(t.data+'T12:00');
   let s=d.toLocaleDateString(locale(),{weekday:'short',day:'2-digit',month:'short'});if(t.hora)s+=' · '+t.hora;return s;}
 function atrasada(t){if(t.tipo!=='pend'||t.feito||!t.data)return false;const n=new Date();const lim=new Date(t.data+'T'+(t.hora||'23:59'));return lim<n;}
@@ -137,7 +141,7 @@ function itemTarefa(t,iso){
   if(t.nota)sub.push(esc(t.nota));
   return `<div class="tk ${ok?'done':''}"><input type="checkbox" data-tk="${t.id}" data-iso="${iso||''}" ${ok?'checked':''} aria-label="${esc(t.titulo)}">
     <div class="tt"><div>${esc(t.titulo)}${donoTxt(t)}${atrasada(t)?'<span class="chip late">'+L('atrasada','atrasada','overdue')+'</span>':''}</div>${sub.length?'<small>'+sub.join(' · ')+'</small>':''}</div>
-    <button class="ed" data-te="${t.id}" aria-label="${L('Editar','Editar','Edit')}">✎</button></div>`;
+    ${t.foto?`<img class="tfoto" data-foto="${t.id}" src="${t.foto}" alt="📷">`:''}<button class="ed" data-te="${t.id}" aria-label="${L('Editar','Editar','Edit')}">✎</button></div>`;
 }
 function navDia(iso,t0,tH,tO,tA){const hoje=today();
   const d=new Date(iso+'T12:00').toLocaleDateString(locale(),{weekday:'long',day:'numeric',month:'long'});
@@ -149,11 +153,37 @@ function navDia(iso,t0,tH,tO,tA){const hoje=today();
 function htmlRotina(iso){
   const hoje=today();const fut=iso>hoje;
   const l=tarefas('rot').filter(t=>rotinaHoje(t,iso)).sort((a,b)=>(a.hora||'99').localeCompare(b.hora||'99')||a.titulo.localeCompare(b.titulo));
-  const ok=l.filter(t=>rotFeita(t,iso)).length;
+  const mov=l.filter(t=>movida(t,iso)&&!rotFeita(t,iso));const reg=l.filter(t=>!mov.includes(t));
+  const ex=extrasDia(iso);
+  const tot=reg.length+ex.length;const ok=reg.filter(t=>rotFeita(t,iso)).length+ex.filter(e=>e.x.feito).length;
+  const naoFeitas=iso<=hoje?reg.filter(t=>!rotFeita(t,iso)).length+ex.filter(e=>!e.x.feito).length:0;
+  const dis=h=>fut?h.replace('<input type="checkbox"','<input type="checkbox" disabled'):h;
   return `${navDia(iso,L('Rotina','Rutina','Routine'),L('Rotina de hoje','Rutina de hoy','Today\'s routine'),L('Rotina de ontem','Rutina de ayer','Yesterday\'s routine'),L('Rotina de amanhã','Rutina de mañana','Tomorrow\'s routine'))}
-    <div class="card"><div class="prog"><i style="width:${l.length?Math.round(ok/l.length*100):0}%"></i></div><small style="color:var(--sub)">${ok}/${l.length} ${L('feitas','hechas','done')}${fut?' · '+L('dia futuro: só consulta','día futuro: solo consulta','future day: view only'):''}</small></div>
-    ${l.length?`<div class="list">${l.map(t=>{const h=itemTarefa(t,iso);return fut?h.replace('<input type="checkbox"','<input type="checkbox" disabled'):h;}).join('')}</div>`:`<div class="empty">${L('Sem tarefas de rotina neste dia.','No hay tareas de rutina este día.','No routine tasks on this day.')}<br>${L('Toque em <b>+</b> e escolha «Rotina diária».','Pulsa <b>+</b> y elige «Rutina diaria».','Tap <b>+</b> and choose «Daily routine».')}</div>`}
-    <p class="hint">${L('Só aparecem as rotinas do dia escolhido. Use ‹ › para ver outros dias; pode marcar hoje e dias anteriores. As rotinas compartilhadas podem ser marcadas por qualquer um dos dois.','Solo aparecen las rutinas del día elegido. Usa ‹ › para ver otros días; se puede marcar hoy y días anteriores. Las rutinas compartidas las puede marcar cualquiera de los dos.','Only the chosen day\'s routines are shown. Use ‹ › for other days; you can tick today and earlier days. Shared routines can be ticked by either of you.')}</p>`;
+    <div class="card"><div class="prog"><i style="width:${tot?Math.round(ok/tot*100):0}%"></i></div><small style="color:var(--sub)">${ok}/${tot} ${L('feitas','hechas','done')}${fut?' · '+L('dia futuro: só consulta','día futuro: solo consulta','future day: view only'):''}</small></div>
+    ${tot?`<div class="list">${reg.map(t=>dis(itemTarefa(t,iso))).join('')}${ex.map(e=>dis(itemExtra(e.t,e.x))).join('')}</div>`:`<div class="empty">${L('Sem tarefas de rotina neste dia.','No hay tareas de rutina este día.','No routine tasks on this day.')}<br>${L('Toque em <b>+</b> e escolha «Rotina diária».','Pulsa <b>+</b> y elige «Rutina diaria».','Tap <b>+</b> and choose «Daily routine».')}</div>`}
+    ${mov.length?`<div class="day"><span>↪ ${L('Passadas a outro dia','Pasadas a otro día','Moved to another day')} (${mov.length})</span></div><div class="list">${mov.map(t=>{const x=t.extras.find(y=>y.de===iso);return `<div class="tk done"><div class="tt"><div>${esc(t.titulo)}</div><small>↪ ${quando({data:x.para})}</small></div><button class="ed" data-undo="${t.id}|${x.id}" aria-label="${L('Desfazer','Deshacer','Undo')}">↩︎</button></div>`;}).join('')}</div>`:''}
+    ${naoFeitas?`<button class="btn sec" id="rPassar" style="margin-top:10px">📤 ${L('Passar as não feitas para outro dia','Pasar las no hechas a otro día','Move undone ones to another day')} (${naoFeitas})</button>`:''}
+    <p class="hint">${L('Só aparecem as rotinas do dia escolhido. Use ‹ › para ver outros dias; pode marcar hoje e dias anteriores. «Passar para outro dia» copia a tarefa só desta vez: a periodicidade não muda e, se no outro dia já houver a mesma rotina, aparecem as duas.','Solo aparecen las rutinas del día elegido. Usa ‹ › para ver otros días; se puede marcar hoy y días anteriores. «Pasar a otro día» lleva la tarea solo esta vez: la periodicidad no cambia y, si ese día ya tiene la misma rutina, salen las dos.','Only the chosen day\'s routines are shown. Use ‹ › for other days; you can tick today and earlier days. «Move to another day» moves the task this time only: the repeat pattern does not change, and if that day already has the same routine both show.')}</p>`;
+}
+function itemExtra(t,x){const ok=!!x.feito;const sub=['↪ '+L('de','del','from')+' '+quando({data:x.de})];if(ok&&x.feito!==true&&t.partilhada)sub.push('✔ '+esc(x.feito));
+  return `<div class="tk ${ok?'done':''}"><input type="checkbox" data-tkx="${t.id}|${x.id}" ${ok?'checked':''} aria-label="${esc(t.titulo)}">
+    <div class="tt"><div>${esc(t.titulo)}<span class="chip">${L('só desta vez','solo esta vez','this time only')}</span>${donoTxt(t)}</div><small>${sub.join(' · ')}</small></div>
+    <button class="ed" data-undo="${t.id}|${x.id}" aria-label="${L('Desfazer','Deshacer','Undo')}">↩︎</button></div>`;}
+function passarRotina(iso){const hoje=today();
+  const reg=tarefas('rot').filter(t=>rotinaHoje(t,iso)&&!rotFeita(t,iso)&&!movida(t,iso));const ex=extrasDia(iso).filter(e=>!e.x.feito);
+  const amanha=addDiasR(hoje,1);const def=iso<hoje?hoje:amanha;
+  openSheet(`<div class="top"><button class="lnk" id="ppC">${L('Cancelar','Cancelar','Cancel')}</button><h2>📤 ${L('Passar para outro dia','Pasar a otro día','Move to another day')}</h2><span style="width:60px"></span></div>
+    <label class="f"><small>${L('Para o dia','Al día','To day')}</small><input type="date" id="ppD" value="${def}" min="${hoje}"></label>
+    <div class="list">${reg.map(t=>`<label class="tk"><input type="checkbox" data-pp="r|${t.id}" checked><div class="tt"><div>${esc(t.titulo)}</div></div></label>`).join('')}${ex.map(e=>`<label class="tk"><input type="checkbox" data-pp="x|${e.t.id}|${e.x.id}" checked><div class="tt"><div>${esc(e.t.titulo)}</div><small>↪ ${L('de','del','from')} ${quando({data:e.x.de})}</small></div></label>`).join('')}</div>
+    <button class="btn" id="ppOk">${L('Passar','Pasar','Move')}</button>
+    <p class="hint">${L('Só desta vez: a rotina continua com a sua periodicidade. No dia de origem fica em «Passadas a outro dia» (↩︎ desfaz).','Solo esta vez: la rutina sigue con su periodicidad. En el día de origen queda en «Pasadas a otro día» (↩︎ lo deshace).','This time only: the routine keeps its repeat pattern. On the original day it shows under «Moved to another day» (↩︎ undoes it).')}</p>`);
+  $('#ppC').onclick=closeSheet;
+  $('#ppOk').onclick=()=>{const d=$('#ppD').value;if(!d||d<hoje){toast(L('Escolha hoje ou um dia futuro','Elige hoy o un día futuro','Choose today or a future day'));return;}
+    let n=0;document.querySelectorAll('[data-pp]').forEach(c=>{if(!c.checked)return;const k=c.dataset.pp.split('|');const t=S.tarefas.find(y=>y.id===k[1]);if(!t)return;t.extras=t.extras||[];
+      if(k[0]==='r'){if(d===iso)return;t.extras.push({id:'X'+uid(),de:iso,para:d,feito:false});}
+      else{const x=t.extras.find(y=>y.id===k[2]);if(!x||d===x.para)return;x.para=d;}
+      const lim=isoDate(new Date(Date.now()-60*864e5));t.extras=t.extras.filter(y=>y.para>=lim||!y.feito);guardarT(t);n++;});
+    closeSheet();render();toast(n+' '+L('passada(s) para','pasada(s) al','moved to')+' '+quando({data:d}));};
 }
 const addDiasR=(iso,n)=>{const d=new Date(iso+'T12:00');d.setDate(d.getDate()+n);return isoDate(d);};
 function htmlPend(iso){
@@ -167,7 +197,6 @@ function htmlPend(iso){
     ${atr.length?`<div class="day"><span>⚠️ ${L('Atrasadas','Atrasadas','Overdue')} (${atr.length})</span></div><div class="list">${atr.map(t=>itemTarefa(t)).join('')}</div>`:''}
     ${semData.length?`<div class="day"><span>${L('Sem data','Sin fecha','No date')} (${semData.length})</span></div><div class="list">${semData.map(t=>itemTarefa(t)).join('')}</div>`:''}
     ${temFeitas?`<div style="text-align:right;margin:8px 2px"><button class="lnk" id="tLimpa" style="font-size:13px;padding:0">${L('Apagar concluídas','Borrar hechas','Clear done')}</button></div>`:''}
-    <button class="btn sec" id="tIcsAll" style="margin-top:12px">📅 ${L('Enviar as próximas ao calendário do iPhone','Enviar las próximas al calendario del iPhone','Send upcoming to the iPhone calendar')}</button>
     <p class="hint">${L('Aparecem as pendências com a data do dia escolhido; em hoje, também as atrasadas. As que não têm data ficam sempre em «Sem data». Use ‹ › para mudar de dia.','Aparecen los pendientes con la fecha del día elegido; en hoy, también los atrasados. Los que no tienen fecha están siempre en «Sin fecha». Usa ‹ › para cambiar de día.','Shows the to-dos dated on the chosen day; on today, also the overdue ones. Undated ones are always under «No date». Use ‹ › to change day.')}</p>`;
 }
 function htmlCal(){
@@ -198,13 +227,24 @@ function bindTarefas(){
     else{t.feito=c.checked;t.feitoEm=c.checked?new Date().toISOString():'';t.feitoPor=c.checked?(S.quem||''):'';}
     guardarT(t);render();});
   document.querySelectorAll('[data-te]').forEach(b=>b.onclick=()=>editTarefa(S.tarefas.find(x=>x.id===b.dataset.te)));
+  document.querySelectorAll('[data-foto]').forEach(i=>i.onclick=()=>{const t=S.tarefas.find(y=>y.id===i.dataset.foto);if(t&&t.foto)verFoto(t.foto);});
+  document.querySelectorAll('[data-tkx]').forEach(c=>c.onchange=()=>{const [tid,xid]=c.dataset.tkx.split('|');const t=S.tarefas.find(y=>y.id===tid);const x=t&&(t.extras||[]).find(y=>y.id===xid);if(!x)return;
+    x.feito=c.checked?(S.quem||true):false;guardarT(t);render();});
+  document.querySelectorAll('[data-undo]').forEach(b=>b.onclick=()=>{const [tid,xid]=b.dataset.undo.split('|');const t=S.tarefas.find(y=>y.id===tid);if(!t)return;
+    confirmBox(L('Desfazer: a tarefa volta ao dia de origem?','¿Deshacer: la tarea vuelve a su día de origen?','Undo: move the task back to its original day?'),()=>{t.extras=(t.extras||[]).filter(y=>y.id!==xid);guardarT(t);closeSheet();render();});});
+  if($('#rPassar'))$('#rPassar').onclick=()=>passarRotina(AG.rot||today());
   if($('#calG'))$('#calG').onclick=e=>{const b=e.target.closest('button');if(!b)return;AG.dia=b.dataset.day;if(ym(AG.dia)!==cur)cur=ym(AG.dia);render();};
   if($('#tNovoDia'))$('#tNovoDia').onclick=()=>editTarefa(null,{tipo:'pend',data:AG.dia});
   if($('#tLimpa'))$('#tLimpa').onclick=()=>confirmBox(L('Apagar as pendências concluídas?','¿Borrar los pendientes hechos?','Delete completed to-dos?'),()=>{
-    S.tarefas=S.tarefas.filter(t=>!(t.tipo==='pend'&&t.feito&&souDono(t)));save();closeSheet();render();});
+    const fe=S.tarefas.filter(t=>t.tipo==='pend'&&t.feito&&visivel(t));const minhas=fe.filter(souDono),outras=fe.filter(t=>!souDono(t));
+    S.tarefas=S.tarefas.filter(t=>!minhas.includes(t));
+    if(outras.length){S.ui.tOcultas=[...new Set([...(S.ui.tOcultas||[]),...outras.map(t=>t.id)])];}
+    S.ui.tOcultas=(S.ui.tOcultas||[]).filter(id=>S.tarefas.some(t=>t.id===id));
+    save();closeSheet();render();
+    toast(L('Apagadas: ','Borradas: ','Deleted: ')+minhas.length+(outras.length?' · '+L('ocultas neste celular (são de ','ocultas en este móvil (son de ','hidden on this phone (owned by ')+[...new Set(outras.map(t=>t.donoNome||'?'))].join(', ')+'): '+outras.length:''));});
   if($('#tIcsAll'))$('#tIcsAll').onclick=()=>{const l=tarefas('pend').filter(t=>!t.feito&&t.data&&t.data>=today());if(!l.length){toast(L('Sem pendências com data futura','Sin pendientes con fecha futura','No upcoming dated to-dos'));return;}abrirIcs(l,'mi-casa-tarefas.ics');};
 }
-function novaTarefa(){editTarefa(null,{tipo:AG.aba==='hoje'?'rot':'pend',data:AG.aba==='cal'?AG.dia:AG.aba==='pend'&&AG.pdia?AG.pdia:'',desde:AG.aba==='hoje'&&AG.rot&&AG.rot>today()?AG.rot:undefined});}
+function novaTarefa(){editTarefa(null,{tipo:AG.aba==='hoje'?'rot':'pend',data:AG.aba==='cal'?AG.dia:AG.aba==='pend'?(AG.pdia||today()):'',desde:AG.aba==='hoje'&&AG.rot&&AG.rot>today()?AG.rot:undefined});}
 function editTarefa(t,preset){
   tInit();const novo=!t;const meu=novo||souDono(t);
   const E={...(t||{tipo:'pend',titulo:'',nota:'',data:'',hora:'',aviso:'15',partilhada:false,dias:[]}),...(preset||{})};
@@ -221,22 +261,31 @@ function editTarefa(t,preset){
       :`<div class="f"><small>${L('Dias da semana (nenhum = todos)','Días de la semana (ninguno = todos)','Weekdays (none = every day)')}</small><div class="daysel" id="teW">${DSEM().map((d,k)=>`<button type="button" data-w="${k+1}" class="${E.dias.includes(k+1)?'on':''}">${d}</button>`).join('')}</div></div>`}
       <label class="f"><small>${L('Hora (opcional)','Hora (opcional)','Time (optional)')}</small><input type="time" id="teH" value="${esc(E.hora||'')}"></label>`}
     <label class="f"><small>${L('Nota','Nota','Note')}</small><textarea id="teO" rows="2">${esc(E.nota||'')}</textarea></label>
+    ${E.tipo==='pend'?`<div class="f"><small>📷 ${L('Foto ou imagem','Foto o imagen','Photo or image')}</small>
+      ${E.foto?`<img src="${E.foto}" id="teFv" alt="" style="display:block;max-width:100%;max-height:220px;border-radius:10px;margin:6px 0;cursor:zoom-in">
+        <div style="display:flex;gap:14px"><button type="button" class="lnk" id="teFc" style="padding:0">🔄 ${L('Trocar','Cambiar','Change')}</button><button type="button" class="lnk" id="teFx" style="padding:0;color:var(--red)">✕ ${L('Tirar','Quitar','Remove')}</button></div>`
+      :`<button type="button" class="btn sec" id="teFc" style="margin:6px 0 0">📷 ${L('Adicionar foto','Añadir foto','Add photo')}</button>`}
+      <input type="file" id="teF" accept="image/*" style="display:none"></div>`:''}
     ${meu?`<div class="sw"><span>👫 ${L('Compartilhar com','Compartir con','Share with')} ${S.quem==='Taciana'?'Rodrigo':'Taciana'}<br><small style="color:var(--sub)">${L('Aparece na lista e no calendário dos dois','Aparece en la lista y el calendario de los dos','Shows in both lists and calendars')}</small></span><input type="checkbox" id="teP" ${E.partilhada?'checked':''}></div>`:`<p class="hint">${L('Tarefa de','Tarea de','Task by')} ${esc(E.donoNome||'')} · ${L('compartilhada com você: pode marcar como feita e mudar data/hora.','compartida contigo: puedes marcarla como hecha y cambiar fecha/hora.','shared with you: you can tick it and change date/time.')}</p>`}
-    ${E.tipo==='pend'?`<button class="btn sec" id="teI">📅 ${L('Adicionar ao calendário do iPhone','Añadir al calendario del iPhone','Add to iPhone calendar')}</button>`:''}
     <button class="btn" id="teS2">${L('Guardar','Guardar','Save')}</button>
     ${!novo&&meu?`<button class="btn del" id="teX">${L('Eliminar tarefa','Eliminar tarea','Delete task')}</button>`:''}
     ${!(typeof FB!=='undefined'&&FB&&FB.user)?`<p class="hint">${L('Sem sincronização, as tarefas ficam só neste celular e «compartilhar» só tem efeito depois de ligar a sincronização (Mais → Sincronização).','Sin sincronización, las tareas quedan solo en este móvil y «compartir» solo funciona tras activar la sincronización (Más → Sincronización).','Without sync, tasks stay on this phone and «share» only works once sync is on (More → Sync).')}</p>`:''}`);
     const grab=()=>{E.titulo=$('#teN').value.trim();E.nota=$('#teO').value.trim();if($('#teD'))E.data=$('#teD').value;if($('#teH'))E.hora=$('#teH').value;if($('#teA'))E.aviso=$('#teA').value;if($('#teP'))E.partilhada=$('#teP').checked;if($('#teK'))E.cada=Math.max(2,Math.min(365,parseInt($('#teK').value,10)||2));if($('#teI0'))E.desde=$('#teI0').value||today();};
     $('#teC').onclick=closeSheet;
+    if($('#teFc'))$('#teFc').onclick=()=>{grab();$('#teF').click();};
+    if($('#teF'))$('#teF').onchange=async()=>{const f=$('#teF').files[0];if(!f)return;try{E.foto=await fotoReduzida(f);draw();}catch(e){toast(L('Não foi possível ler a imagem','No se pudo leer la imagen','Could not read the image'));}};
+    if($('#teFx'))$('#teFx').onclick=()=>{grab();delete E.foto;draw();};
+    if($('#teFv'))$('#teFv').onclick=()=>verFoto(E.foto);
     if($('#teT'))$('#teT').onclick=e=>{const b=e.target.closest('button');if(!b)return;grab();E.tipo=b.dataset.t;E.dias=E.dias||[];draw();};
     if($('#teR'))$('#teR').onclick=e=>{const b=e.target.closest('button');if(!b)return;grab();if(b.dataset.r==='cada'){E.cada=(+E.cada||0)>1?E.cada:2;E.desde=E.desde||today();}else E.cada=0;draw();};
     if($('#teW'))$('#teW').onclick=e=>{const b=e.target.closest('button');if(!b)return;const k=+b.dataset.w;E.dias=E.dias.includes(k)?E.dias.filter(x=>x!==k):E.dias.concat(k).sort();b.classList.toggle('on');};
     const ok=()=>{grab();if(!E.titulo){toast(L('Escreva o título','Escribe el título','Enter a title'));return;}
       if(novo){const n={id:'T'+uid(),tipo:E.tipo,titulo:E.titulo,nota:E.nota,dono:meuId(),donoNome:S.quem||'',partilhada:!!E.partilhada,criado:new Date().toISOString(),ver:0};
-        if(E.tipo==='pend')Object.assign(n,{data:E.data||'',hora:E.hora||'',aviso:E.aviso,feito:false});else Object.assign(n,{dias:(+E.cada||0)>1?[]:(E.dias||[]),cada:(+E.cada||0)>1?+E.cada:0,hora:E.hora||'',feitos:{},desde:(+E.cada||0)>1?(E.desde||today()):today()});
+        if(E.tipo==='pend'){Object.assign(n,{data:E.data||'',hora:E.hora||'',aviso:E.aviso,feito:false});if(E.foto)n.foto=E.foto;}else Object.assign(n,{dias:(+E.cada||0)>1?[]:(E.dias||[]),cada:(+E.cada||0)>1?+E.cada:0,hora:E.hora||'',feitos:{},desde:(+E.cada||0)>1?(E.desde||today()):today()});
         S.tarefas.push(n);guardarT(n);toast(L('Tarefa criada','Tarea creada','Task created'));if(n.tipo==='pend'&&n.data){AG.dia=n.data;}}
       else{const x=S.tarefas.find(y=>y.id===t.id);if(!x)return;
         if(meu)Object.assign(x,{titulo:E.titulo,nota:E.nota,partilhada:!!E.partilhada});else x.nota=E.nota;
+        if(x.tipo==='pend'&&meu){if(E.foto)x.foto=E.foto;else delete x.foto;}
         if(x.tipo==='pend'){const mud=x.data!==E.data||x.hora!==E.hora||String(x.aviso)!==String(E.aviso);Object.assign(x,{data:E.data||'',hora:E.hora||'',aviso:E.aviso});if(mud)delete x.avisado;}
         else{Object.assign(x,{dias:(+E.cada||0)>1?[]:(E.dias||[]),cada:(+E.cada||0)>1?+E.cada:0,hora:E.hora||''});if((+E.cada||0)>1)x.desde=E.desde||x.desde||today();}
         guardarT(x);toast(L('Tarefa guardada','Tarea guardada','Task saved'));}
@@ -248,7 +297,15 @@ function editTarefa(t,preset){
   draw();
 }
 
-/* ---------------- calendário do iPhone (.ics com alarme) ---------------- */
+/* ---------------- foto da pendência: reduzida a 900 px e JPEG ~70 % (cabe no Firestore e no telemóvel) ---------------- */
+function fotoReduzida(file){return new Promise((ok,ko)=>{const u=URL.createObjectURL(file);const im=new Image();
+  im.onload=()=>{const M=900;const k=Math.min(1,M/Math.max(im.naturalWidth,im.naturalHeight));const c=document.createElement('canvas');
+    c.width=Math.round(im.naturalWidth*k);c.height=Math.round(im.naturalHeight*k);c.getContext('2d').drawImage(im,0,0,c.width,c.height);URL.revokeObjectURL(u);
+    let q=.7,d=c.toDataURL('image/jpeg',q);while(d.length>350000&&q>.35){q-=.1;d=c.toDataURL('image/jpeg',q);}ok(d);};
+  im.onerror=()=>{URL.revokeObjectURL(u);ko(new Error('img'));};im.src=u;});}
+function verFoto(src){const ov=document.createElement('div');ov.style.cssText='position:fixed;inset:0;background:rgba(0,0,0,.92);z-index:99;display:flex;align-items:center;justify-content:center';
+  ov.innerHTML=`<img src="${src}" style="max-width:100%;max-height:100%">`;ov.onclick=()=>ov.remove();document.body.appendChild(ov);}
+/* ---------------- calendário do iPhone (.ics com alarme) — já não se usa na app ---------------- */
 function icsTxt(lista){
   const e=s=>String(s||'').replace(/\\/g,'\\\\').replace(/;/g,'\\;').replace(/,/g,'\\,').replace(/\r?\n/g,'\\n');
   const st=new Date().toISOString().replace(/[-:]/g,'').replace(/\.\d+/,'');
@@ -290,7 +347,7 @@ function avisosOk(){return !!(S.ui&&S.ui.avisos)&&('Notification' in window)&&No
 async function ativarAvisos(){
   const standalone=window.navigator.standalone===true||matchMedia('(display-mode: standalone)').matches;
   if(!('Notification' in window)){
-    toast(standalone?L('Este iPhone não permite avisos (precisa de iOS 16.4 ou superior). Use o calendário do iPhone.','Este iPhone no permite avisos (necesita iOS 16.4 o superior). Usa el calendario del iPhone.','This iPhone does not allow notifications (needs iOS 16.4 or later). Use the iPhone calendar.')
+    toast(standalone?L('Este iPhone não permite avisos (precisa de iOS 16.4 ou superior).','Este iPhone no permite avisos (necesita iOS 16.4 o superior).','This iPhone does not allow notifications (needs iOS 16.4 or later).')
       :L('Abra a app pelo ícone Mi Casa da tela de início (não pelo Safari) e volte a tocar em Ativar.','Abre la app desde el icono Mi Casa de la pantalla de inicio (no desde Safari) y vuelve a pulsar Activar.','Open the app from the Mi Casa Home Screen icon (not Safari) and tap Turn on again.'));return;}
   // o pedido de permissão tem de ser o primeiro passo do toque (regra do iPhone)
   const p=await Notification.requestPermission();
